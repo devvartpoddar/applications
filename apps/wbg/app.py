@@ -182,6 +182,13 @@ def in_family(df, f):
     return have.map(lambda v: f in v.split("|"))
 
 
+def package_measures(r):
+    """The measures a package row's link word is about, as the reader gives them for what is in view: the
+    measures it names when it names one, else the measures it only shares a digital asset with."""
+    named = [m for m in (r.measure_names or "").split("; ") if m]
+    return named if r.link_strength == "strong" and named else [m for m in (r.linked_measure_names or "").split("; ") if m]
+
+
 def cohort_value():
     """What the reader's cohort argument takes: None for every project, a set, or "sector:<name>"."""
     return input.cohort() or None
@@ -785,9 +792,7 @@ with ui.nav_panel("Overview"):
             c = package_frame(status="Coming up")
             day = pd.Timestamp.today().normalize()
             ahead = c[c["date"] >= day].sort_values(["date", "project_name"]).head(COMING_ROWS).reset_index(drop=True)
-            names = frame().drop_duplicates("commitment_id").set_index("commitment_id")["measure_name"]
-            ahead["measures"] = [", ".join(sorted({names[i] for i in ids.split("; ") if i in names.index})) or fallback
-                                 for ids, fallback in zip(ahead["commitment_ids"], ahead["measure_names"])]
+            ahead["measures"] = [", ".join(package_measures(r)) for r in ahead.itertuples()]
             return ahead
 
         @render.data_frame
@@ -1142,12 +1147,10 @@ with ui.nav_panel("Explore"):
                 pk = project_packages()
                 if pk.empty:
                     return cui.p("No package is linked to the commitments shown.", class_="wbg-bar-note")
-                names = frame().drop_duplicates("commitment_id").set_index("commitment_id")["measure_name"]
                 items = []
                 for r in pk.sort_values(["link_rank", "date"], na_position="last").itertuples():
                     word, tip = LINK_WORDS.get(r.link_strength, (str(r.link_strength), ""))
-                    ms = sorted({names[i] for i in r.commitment_ids.split("; ") if i in names.index}) \
-                        or [m for m in r.measure_names.split("; ") if m]
+                    ms = package_measures(r)
                     when = (f"{r.date:%d %b %Y} ({r.date_kind})" if pd.notna(r.date) else "no date")
                     items.append(cui.div(
                         cui.span((r.description or "(no description)")[:220], class_="d"),
