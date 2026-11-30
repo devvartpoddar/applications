@@ -61,25 +61,23 @@ PLACE = "Country or region"
 LENSES = {"country": PLACE, "project": "Project", "asset": "Digital asset", "measure": "Measure"}
 LENS_COLUMN = {"country": "place", "project": "project_id", "asset": "asset_name", "measure": "measure_name"}
 # The three sets of the cohort, then the sector lists (W.cohorts gives the values); the words each is read in.
-COHORT_SETS = {"digital": ("Digital-led projects", "digital-led projects"),
-               "digital_contributor": ("Digital contributor projects", "digital contributor projects"),
-               "sectoral": ("Sectoral projects", "sectoral projects")}
+COHORT_SETS = W.COHORT_NAMES                # the reader's words for the sets
 UNITS = {"commitments": "Count: commitments", "projects": "Count: projects"}
 # A commitment is made for investment (a digital asset the project finances) or for policy.
 INSTRUMENTS = {"": "All commitments", "investment": "Investment only", "policy": "Policy only"}
 INSTRUMENT_WORD = {"investment": "investment", "policy": "policy"}
 NO_FAMILY = "(no family)"
 # The reader's two strengths of a package link, in its own words (wbg_portfolio.app, packages_detail).
-LINK_WORDS = {"strong": ("Package names the measure", "The package, asked on its own, is about this measure."),
-              "asset": ("Package for the same asset",
-                        "The package and a sentence of the commitment concern the same digital asset. "
-                        "It does not say the package delivers the commitment.")}
+LINK_TIPS = {"strong": "The package, asked on its own, is about this measure.",
+             "asset": "The package and a sentence of the commitment concern the same digital asset. "
+                      "It does not say the package delivers the commitment."}
+LINK_WORDS = {k: (word, LINK_TIPS.get(k, "")) for k, word in W.LINK_WORDS.items()}
 # One colour per stage, wherever a stage is shown.
 STAGE_COLOR = {"Completed": "#1f8a70", "Under way": "#2458b3", "Coming up": "#c77d00",
                W.DROPPED: "#6b7280", "No package linked": "#9aa1ac"}
 STAGE_STYLE = {s: f"color:{c}" for s, c in STAGE_COLOR.items()}
 # Which stage a sentence behind commitments at several stages is shown at: the most pressing first.
-STAGE_URGENCY = ("Coming up", "Under way", "Completed", W.DROPPED, "No package linked")
+STAGE_URGENCY = W.STAGE_URGENCY
 SENTENCES_SHOWN = 3     # per project in the side panel before "show more"
 SENTENCES_MAX = 40      # per project, opened
 OPEN_UP_TO = 4          # a side panel of this many projects or fewer shows them all open
@@ -198,9 +196,9 @@ def cohort_list():
 def cohort_label(value):
     if not value:
         return "All projects"
-    if value in COHORT_SETS:
-        return COHORT_SETS[value][0]
-    return "Sector: " + value.removeprefix("sector:").replace("_", " ").capitalize()
+    cl = cohort_list()
+    known = dict(zip(cl["value"], cl["label"]))
+    return known.get(value) or COHORT_SETS.get(value) or str(value)
 
 
 def instrument():
@@ -318,9 +316,8 @@ def cohort_noun():
     v = input.cohort() or ""
     if not v:
         return "projects"
-    if v in COHORT_SETS:
-        return COHORT_SETS[v][1]
-    return f"{v.removeprefix('sector:').replace('_', ' ')} sector projects"
+    label = cohort_label(v)
+    return label[:1].lower() + label[1:]
 
 
 def lens_frame(lens=None, value=None):
@@ -698,9 +695,7 @@ with ui.nav_panel(HOME):
 
     @render.ui
     def home():
-        df, ft, b, i = everything(), family_table(), base(), instrument()
-        if i:
-            df = df[df["instrument"] == i]
+        df, ft, b = everything(), family_table(), base()       # every commitment: Home has no instrument filter
         items = []
         for f in families():
             mine = df[in_family(df, f)]
@@ -709,7 +704,7 @@ with ui.nav_panel(HOME):
             if len(mine):
                 inv = int((mine["instrument"] == "investment").sum())
                 counts = [measures, plural(len(mine), "commitment")
-                          + (f" (of which {inv:,} investment, {len(mine) - inv:,} policy)" if splitting() else ""),
+                          + f" (of which {inv:,} investment, {len(mine) - inv:,} policy)",
                           f"{share_text(n, of)} {cohort_noun()} read"]
             else:
                 counts = [measures, "no commitments to show here"]
@@ -805,7 +800,8 @@ with ui.nav_panel("Overview"):
                 "Package": [(d or "")[:120] for d in c["description"]],
                 "Link": [LINK_WORDS.get(k, ("", ""))[0] for k in c["link_strength"]],
                 "Status": c["package_status"].tolist(),
-                "Estimate": [money(a) for a in c["estimated_amount_usd"]]}), width="100%", height="330px",
+                "Estimate": [money(a) for a in c["estimated_amount_usd"]]}), width="100%",
+                height=f"{min(330, 60 + 86 * max(len(c), 1))}px",
                 selection_mode="row")
 
         @reactive.effect

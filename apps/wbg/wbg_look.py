@@ -9,6 +9,9 @@ CSS = """
 .navbar .navbar-nav { flex-wrap: nowrap; align-items: center; }
 .navbar .wbg-top { display: flex; gap: 8px; align-items: center; }
 .navbar .wbg-top .shiny-input-container { margin-bottom: 0; }
+/* the count switch and the instrument filter apply to the Overview and Explore only */
+.navbar:has(.nav-link.active[data-value="Home"]) .wbg-top .shiny-input-container:has(#unit, #instrument),
+.navbar:has(.nav-link.active[data-value="About"]) .wbg-top .shiny-input-container:has(#unit, #instrument) { display: none; }
 .navbar .wbg-top .form-select, .navbar .wbg-top .btn { font-size: var(--k-fs-s); min-height: 34px; }
 .wbg-find { position: relative; }
 .wbg-find-btn { color: #fff; border: 1px solid rgba(255,255,255,.45); width: 36px; height: 34px; padding: 0; display: inline-flex;
