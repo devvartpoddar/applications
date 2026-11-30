@@ -50,14 +50,19 @@ FAMILIES = {
                    "What projects commit to on hosting and data: datacenters, cloud strategy, migration and "
                    "procurement, government cloud, and how data is classified, governed, hosted and shared.",
                    "Cloud, datacenter and data commitments"),
+    "solutions": ("Digital access solutions",
+                  "What projects commit to on getting people and institutions online: rural connectivity, "
+                  "including schools and health facilities; energy for digital infrastructure and digital tools "
+                  "for energy services; and affordable devices.",
+                  "Digital access commitments"),
 }
 HOME = "Home"
 PLACE = "Country or region"
 LENSES = {"country": PLACE, "project": "Project", "asset": "Digital asset", "measure": "Measure"}
 LENS_COLUMN = {"country": "place", "project": "project_id", "asset": "asset_name", "measure": "measure_name"}
 # The three sets of the cohort, then the sector lists (W.cohorts gives the values); the words each is read in.
-COHORT_SETS = {"digital": ("Digital projects", "digital projects"),
-               "digital_contributor": ("Projects with a digital part", "projects with a digital part"),
+COHORT_SETS = {"digital": ("Digital-led projects", "digital-led projects"),
+               "digital_contributor": ("Digital contributor projects", "digital contributor projects"),
                "sectoral": ("Sectoral projects", "sectoral projects")}
 UNITS = {"commitments": "Count: commitments", "projects": "Count: projects"}
 # A commitment is made for investment (a digital asset the project finances) or for policy.
