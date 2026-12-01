@@ -12,6 +12,8 @@ CSS = """
 /* the count switch and the instrument filter apply to the Overview and Explore only */
 .navbar:has(.nav-link.active[data-value="Home"]) .wbg-top .shiny-input-container:has(#unit, #instrument),
 .navbar:has(.nav-link.active[data-value="About"]) .wbg-top .shiny-input-container:has(#unit, #instrument) { display: none; }
+/* the cohort applies everywhere but About, whose counts are of every project */
+.navbar:has(.nav-link.active[data-value="About"]) .wbg-top .shiny-input-container:has(#cohort) { display: none; }
 .navbar .wbg-top .form-select, .navbar .wbg-top .btn { font-size: var(--k-fs-s); min-height: 34px; }
 .wbg-find { position: relative; }
 .wbg-find-btn { color: #fff; border: 1px solid rgba(255,255,255,.45); width: 36px; height: 34px; padding: 0; display: inline-flex;
@@ -26,10 +28,6 @@ CSS = """
 .ip { font-size: var(--k-fs-s); white-space: nowrap; padding: 0 6px; border-radius: var(--k-radius); margin-left: 4px; }
 .ip-inv { background: var(--k-inv-bg); color: var(--k-inv); }
 .ip-pol { background: var(--k-pol-bg); color: var(--k-pol); }
-.kb-v b { font-weight: 600; }
-.kb-t { height: auto; min-height: 18px; flex-wrap: wrap; }
-.kb-f { height: 18px; }
-.kb-v { white-space: normal; }
 .wbg-split { display: inline-block; }
 /* ---- a list of linked packages */
 .wbg-pkgs { display: flex; flex-direction: column; }
@@ -44,7 +42,6 @@ CSS = """
 .wbg-notdig { border-left: 3px solid var(--k-line); padding-left: 12px; }
 .wbg-lead { max-width: 110ch; }
 .wbg-bar-note { font-size: var(--k-fs-s); color: var(--k-muted); margin: 6px 0 0; }
-.wbg-dl { display: flex; justify-content: flex-end; }
 """
 
 SCRIPT = """
