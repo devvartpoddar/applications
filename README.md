@@ -29,7 +29,7 @@ pyproject.toml, uv.lock one environment for every app (.venv, built on the box b
 The house rules are in `kit` so nobody has to remember them: every tile and
 chart is labelled, bars show their values, titles are short, no pies, no
 stacked bars; long names on a bar chart or a grid are wrapped, never cut or
-turned. `kit` also has a grid of counts (`heatmap`), a world map from
+turned. `kit` also has bars as rows (`bar_rows`), a grid of counts with totals (`heat_table`), a world map from
 ISO country codes (`world`), clickable cards and a board of columns
 (`card`, `cards`, `board`), and `on_click(input, "<chart id>", fn)`, which
 hands a click on any plotly chart to the server (put the key you need in the

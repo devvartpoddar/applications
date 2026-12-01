@@ -53,14 +53,14 @@ def _js(input_id: str, payload) -> str:
 
 
 def heat_table(rows, cols, z, *, row_tot=None, col_tot=None, grand=None, keys=None, row_keys=None, col_keys=None,
-               grand_key=None, row_nav=None, col_nav=None, col_hover=None, row_hover=None, hover=None, text=None,
+               grand_key=None, row_nav=None, col_nav=None, col_hover=None, hover=None, text=None,
                groups=None, cell_w: int = 56, cell_h: int = 38, label_w: int = 250, tot_label: str = "All",
-               input_id: str = "card", **_):
+               input_id: str = "card"):
     """rows, cols: the names on the axes. z[i][j]: the count of a cell (None for none).
     row_tot / col_tot / grand: totals, shown when given (a total counts each thing once,
     so it need not equal the sum of its cells). keys[i][j], row_keys[i], col_keys[j],
     grand_key: what a click on the cell / total sends as input[input_id]; row_nav[i] and
-    col_nav[j]: what a click on the name sends. hover[i][j], row_hover, col_hover: titles.
+    col_nav[j]: what a click on the name sends. hover[i][j], col_hover[j]: titles of a cell, a column name.
     text[i][j]: what a cell shows instead of its number. groups: [(label, number of columns)]
     in order, covering cols; each group is shaded on its own and set off by a divider.
     cell_w: the least a column gets (more when a word of its name needs it)."""
@@ -121,7 +121,7 @@ def heat_table(rows, cols, z, *, row_tot=None, col_tot=None, grand=None, keys=No
         label = ui.span(r, class_="n")
         rh = ui.tags.button(label, {"type": "button", "class": "lnk", "onclick": _js(input_id, row_nav[i])}) \
             if row_nav and row_nav[i] else label
-        tds = [ui.tags.th(rh, **{"data-tip": row_hover[i] if row_hover else r}, scope="row")]
+        tds = [ui.tags.th(rh, **{"data-tip": r}, scope="row")]
         for j in range(len(cols)):
             if j in divs:
                 tds.append(div_cell())

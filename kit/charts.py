@@ -8,8 +8,6 @@ import plotly.graph_objects as go
 from kit.look import look, ramp
 from kit.theme import brand, palette
 
-_FONT = "Inter, system-ui, sans-serif"   # kit.look.LOOK["font"]
-
 
 def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go.Figure:
     """Apply the house layout to any plotly figure."""
@@ -17,7 +15,7 @@ def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go
     b = brand()
     fig.update_layout(
         title={"text": title, "x": 0, "xanchor": "left", "font": {"size": 16}} if title else None,
-        font={"family": _FONT, "size": 13, "color": p.get("ink", "#1b1f24")},
+        font={"family": look()["font"], "size": 13, "color": p.get("ink", "#1b1f24")},
         paper_bgcolor=p.get("paper", "#ffffff"),
         plot_bgcolor=p.get("paper", "#ffffff"),
         margin={"l": 8, "r": 8, "t": 40 if title else 8, "b": 8},
@@ -100,47 +98,6 @@ def empty(title: str, reason: str = "no data", *, height: int = 200) -> go.Figur
     return figure(fig, title=title, height=height)
 
 
-def line(x, ys: dict[str, list], *, title: str | None = None, height: int = 360) -> go.Figure:
-    """One or more lines over x; the dict's keys are the legend."""
-    fig = go.Figure()
-    for name, y in ys.items():
-        fig.add_trace(go.Scatter(x=x, y=y, mode="lines+markers", name=name))
-    return figure(fig, title=title, height=height)
-
-
-def heatmap(z, x, y, *, title: str | None = None, height: int | None = None, hover: str = "commitments",
-            x_chars: int = 13, y_chars: int = 34, text=None, hovertext=None) -> go.Figure:
-    """Counts in a grid (rows y, columns x), each cell showing its number; an
-    empty cell is blank, not zero. The house's answer to a stacked bar.
-    Names are wrapped on the axes, never cut or turned: column names sit
-    upright over their column, row names take the room they need, and the
-    height follows the rows and the tallest column name unless one is given.
-    text / hovertext: grids the shape of z, to show something other than the
-    number in a cell or to say more in its hover."""
-    p = palette()
-    xs, ys = [wrap(v, x_chars, 4) for v in x], [wrap(v, y_chars, 3) for v in y]
-    if text is None:
-        text = [["" if v is None else f"{v:,.0f}" for v in row] for row in z]
-    if hovertext is None:
-        hovertext = [[f"{yy} · {xx}: {'' if v is None else format(v, ',')} {hover}" for xx, v in zip(x, row)]
-                     for yy, row in zip(y, z)]
-    fig = go.Figure(go.Heatmap(
-        z=z, x=list(range(len(x))), y=list(range(len(y))), xgap=2, ygap=2, hoverongaps=False, showscale=False,
-        # The one ramp of kit.look; numbers stay dark, so the scale stops at its middle.
-        colorscale=[[0, ramp(0)], [1, ramp(0.5)]],
-        text=text, texttemplate="%{text}", textfont={"size": 12, "color": p.get("ink", "#1b1f24")},
-        hovertext=hovertext, hovertemplate="%{hovertext}<extra></extra>"))
-    fig.update_xaxes(side="top", tickangle=0, tickmode="array", tickvals=list(range(len(x))),
-                     ticktext=xs, showgrid=False, automargin=True, tickfont={"size": 11.5})
-    fig.update_yaxes(autorange="reversed", tickmode="array", tickvals=list(range(len(y))),
-                     ticktext=ys, showgrid=False, automargin=True, ticklabelstandoff=6)
-    if height is None:
-        head = max([v.count("<br>") + 1 for v in xs] or [1])
-        tall = max([v.count("<br>") + 1 for v in ys] or [1])
-        height = 24 + 16 * head + (38 if tall <= 2 else 54) * max(len(y), 1)
-    return figure(fig, title=title, height=height)
-
-
 def world(iso2, values, names, *, title: str | None = None, height: int = 420, label: str = "commitments",
           shaded: bool = False, hover: list[str] | None = None) -> go.Figure:
     """A world map of where something is. Every country with a value gets the
@@ -156,7 +113,6 @@ def world(iso2, values, names, *, title: str | None = None, height: int = 420, l
 
     hover = list(hover) if hover is not None else [f"{n}: {v:,} {label}" for v, n in zip(values, names)]
     rows = [(a3(c), v, n, h) for c, v, n, h in zip(iso2, values, names, hover) if a3(c)]
-    p = palette()
     fig = go.Figure(go.Choropleth(
         locations=[r[0] for r in rows], z=[r[1] for r in rows], text=[r[2] for r in rows],
         locationmode="ISO-3",
