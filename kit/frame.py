@@ -21,7 +21,8 @@ def _show(tag) -> None:
     sys.displayhook(tag)
 
 
-def page(title: str, *, subtitle: str | None = None, fillable: bool = False, navbar: str | None = None) -> None:
+def page(title: str, *, subtitle: str | None = None, fillable: bool = False, navbar: str | None = None,
+         css: str | None = None, script: str | None = None) -> None:
     """Call once at the top of an Express app: title, theme, the dashboard
     background. Everything after it is the page.
 
@@ -29,9 +30,16 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
     with the title and its tabs (top-level `with ui.nav_panel(...)` blocks;
     the id is the one ui.update_navs names), and a top-level right-hand
     `ui.sidebar` beside every view. The subtitle then belongs on the first
-    view, not in the bar."""
+    view, not in the bar.
+
+    css / script: an app's own rules and script, added to the kit's."""
     from kit.cards import CSS
     from kit.clicks import JS
+    from kit.bars import CSS as BARS
+    from kit.heat import CSS as HEAT
+    from kit.look import css as look_css, js as look_js
+    CSS = look_css() + CSS + HEAT + BARS + (css or "")
+    JS = JS + look_js() + (script or "")
     if navbar:
         ink = (brand().get("color") or {}).get("palette", {}).get("ink", "#1b1f24")
         # A navbar page takes only tabs at its top level: the style and the

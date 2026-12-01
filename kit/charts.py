@@ -5,9 +5,8 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 
+from kit.look import look, ramp
 from kit.theme import brand, palette
-
-_FONT = "Inter, system-ui, sans-serif"
 
 
 def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go.Figure:
@@ -16,7 +15,7 @@ def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go
     b = brand()
     fig.update_layout(
         title={"text": title, "x": 0, "xanchor": "left", "font": {"size": 16}} if title else None,
-        font={"family": _FONT, "size": 13, "color": p.get("ink", "#1b1f24")},
+        font={"family": look()["font"], "size": 13, "color": p.get("ink", "#1b1f24")},
         paper_bgcolor=p.get("paper", "#ffffff"),
         plot_bgcolor=p.get("paper", "#ffffff"),
         margin={"l": 8, "r": 8, "t": 40 if title else 8, "b": 8},
@@ -24,7 +23,8 @@ def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go
         showlegend=len(fig.data) > 1,
         legend={"orientation": "h", "y": -0.15},
         colorway=[p.get(k) for k in ("blue", "teal", "amber", "red", "grey") if p.get(k)] or None,
-        hoverlabel={"font": {"family": _FONT}},
+        hoverlabel={"bgcolor": look()["ink"], "bordercolor": look()["ink"], "align": "left",
+                    "font": {"family": look()["font"], "size": 12.5, "color": "#ffffff"}},
     )
     fig.update_xaxes(showgrid=False, zeroline=False, linecolor=p.get("line", "#d9dde3"))
     fig.update_yaxes(gridcolor=p.get("line", "#d9dde3"), zeroline=False)
@@ -98,47 +98,6 @@ def empty(title: str, reason: str = "no data", *, height: int = 200) -> go.Figur
     return figure(fig, title=title, height=height)
 
 
-def line(x, ys: dict[str, list], *, title: str | None = None, height: int = 360) -> go.Figure:
-    """One or more lines over x; the dict's keys are the legend."""
-    fig = go.Figure()
-    for name, y in ys.items():
-        fig.add_trace(go.Scatter(x=x, y=y, mode="lines+markers", name=name))
-    return figure(fig, title=title, height=height)
-
-
-def heatmap(z, x, y, *, title: str | None = None, height: int | None = None, hover: str = "commitments",
-            x_chars: int = 13, y_chars: int = 34, text=None, hovertext=None) -> go.Figure:
-    """Counts in a grid (rows y, columns x), each cell showing its number; an
-    empty cell is blank, not zero. The house's answer to a stacked bar.
-    Names are wrapped on the axes, never cut or turned: column names sit
-    upright over their column, row names take the room they need, and the
-    height follows the rows and the tallest column name unless one is given.
-    text / hovertext: grids the shape of z, to show something other than the
-    number in a cell or to say more in its hover."""
-    p = palette()
-    xs, ys = [wrap(v, x_chars, 4) for v in x], [wrap(v, y_chars, 3) for v in y]
-    if text is None:
-        text = [["" if v is None else f"{v:,.0f}" for v in row] for row in z]
-    if hovertext is None:
-        hovertext = [[f"{yy} · {xx}: {'' if v is None else format(v, ',')} {hover}" for xx, v in zip(x, row)]
-                     for yy, row in zip(y, z)]
-    fig = go.Figure(go.Heatmap(
-        z=z, x=list(range(len(x))), y=list(range(len(y))), xgap=2, ygap=2, hoverongaps=False, showscale=False,
-        # The darkest cell stays light enough for dark numbers to read on it.
-        colorscale=[[0, p.get("mist", "#f4f5f7")], [1, "#8fb0e6"]],
-        text=text, texttemplate="%{text}", textfont={"size": 12, "color": p.get("ink", "#1b1f24")},
-        hovertext=hovertext, hovertemplate="%{hovertext}<extra></extra>"))
-    fig.update_xaxes(side="top", tickangle=0, tickmode="array", tickvals=list(range(len(x))),
-                     ticktext=xs, showgrid=False, automargin=True, tickfont={"size": 11.5})
-    fig.update_yaxes(autorange="reversed", tickmode="array", tickvals=list(range(len(y))),
-                     ticktext=ys, showgrid=False, automargin=True, ticklabelstandoff=6)
-    if height is None:
-        head = max([v.count("<br>") + 1 for v in xs] or [1])
-        tall = max([v.count("<br>") + 1 for v in ys] or [1])
-        height = 24 + 16 * head + (38 if tall <= 2 else 54) * max(len(y), 1)
-    return figure(fig, title=title, height=height)
-
-
 def world(iso2, values, names, *, title: str | None = None, height: int = 420, label: str = "commitments",
           shaded: bool = False, hover: list[str] | None = None) -> go.Figure:
     """A world map of where something is. Every country with a value gets the
@@ -154,17 +113,18 @@ def world(iso2, values, names, *, title: str | None = None, height: int = 420, l
 
     hover = list(hover) if hover is not None else [f"{n}: {v:,} {label}" for v, n in zip(values, names)]
     rows = [(a3(c), v, n, h) for c, v, n, h in zip(iso2, values, names, hover) if a3(c)]
-    p = palette()
     fig = go.Figure(go.Choropleth(
         locations=[r[0] for r in rows], z=[r[1] for r in rows], text=[r[2] for r in rows],
         locationmode="ISO-3",
-        colorscale=[[0, p.get("mist", "#f4f5f7") if shaded else p.get("blue", "#2458b3")], [1, p.get("blue", "#2458b3")]],
-        showscale=shaded, marker_line_color=p.get("paper", "#ffffff"), marker_line_width=0.5,
-        colorbar={"thickness": 10, "len": 0.6, "outlinewidth": 0, "title": {"text": label, "side": "right"}},
+        colorscale=[[i / 4, ramp(i / 4)] for i in range(5)] if shaded else [[0, ramp(0.7)], [1, ramp(0.7)]],
+        showscale=shaded, marker_line_color="#ffffff", marker_line_width=0.5,
+        colorbar={"thickness": 10, "len": 0.5, "outlinewidth": 0, "x": 0.0, "xanchor": "left", "y": 0.12, "yanchor": "bottom",
+                  "title": {"text": label, "side": "right", "font": {"size": 11.5}}, "tickfont": {"size": 11}},
         hovertext=[r[3] for r in rows], hovertemplate="%{hovertext}<extra></extra>"))
+    L = look()
     fig.update_geos(projection_type="natural earth", showframe=False, showcoastlines=False,
-                    showcountries=True, countrycolor=p.get("line", "#d9dde3"), showland=True,
-                    landcolor=p.get("mist", "#f4f5f7"), bgcolor="rgba(0,0,0,0)", lataxis_range=[-50, 75])
+                    showcountries=True, countrycolor=L["line"], showland=True,
+                    landcolor=L["mist"], bgcolor="rgba(0,0,0,0)", lataxis_range=[-50, 75])
     fig = figure(fig, title=title, height=height)
     fig.update_layout(margin={"l": 0, "r": 0, "t": 40 if title else 0, "b": 0})
     return fig
