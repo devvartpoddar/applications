@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -190,6 +191,121 @@ def n_in_unit(df):
 family = reactive.value(None)        # the family being looked at; None on the Home page
 
 
+# The whole-store reads change only at a publish (wbg.data_as_of), so each is kept until the next one: the keys
+# carry the publish they were read at (DATA_KEY), a new publish drops the old keys, and keep_warm reads them all
+# in a background thread at the start and after each publish. Every read below is the one its view makes.
+DATA_KEY = ("wbg", "publish")
+DATA_CHECK_SECONDS = 300        # how often wbg.data_as_of is looked at for a new publish
+
+
+def stored(key, fn):
+    """A read of the whole store, kept until the next publish (see keep_warm)."""
+    return kit.cached(("wbg", kit.peek(DATA_KEY), *key), fn, seconds=None)
+
+
+def cohort_rows():
+    return stored(("cohorts",), lambda: W.cohorts(kit.query_df))
+
+
+def measure_rows():
+    return stored(("measures",), lambda: W.measures(kit.query_df))
+
+
+def type_rows():
+    return stored(("types",), lambda: W.measure_types(kit.query_df))
+
+
+def asset_rows():
+    return stored(("assets",), lambda: W.assets(kit.query_df))
+
+
+def about_counts():
+    return stored(("about",), lambda: W.about(kit.query_df))
+
+
+def commitments_of(cohort):
+    return stored(("commitments", cohort), lambda: W.commitments(kit.query_df, cohort))
+
+
+def families_of(cohort):
+    return stored(("families", cohort), lambda: W.families(kit.query_df, cohort))
+
+
+def projects_of(cohort):
+    return stored(("projects", cohort), lambda: W.projects(kit.query_df, cohort))
+
+
+def packages_of(f, cohort, i, filters):
+    """The linked packages of family f, cohort and instrument i (None for both), for the filters (package_frame)."""
+    extra = {"instrument": i} if i else {}
+    return stored(("packages", f, cohort, i, tuple(sorted(filters.items()))),
+                  lambda: W.packages_detail(kit.query_df, f, cohort=cohort, **extra, **filters))
+
+
+def publish_stamp():
+    """When the store was last published: wbg.data_as_of's load time, as text. None when it has no row."""
+    rows = kit.query_df("SELECT loaded_at::text AS stamp FROM wbg.data_as_of LIMIT 1")
+    return rows["stamp"].iloc[0] if len(rows) else None
+
+
+def warm():
+    """Read what every view reads, for every cohort and the family each one shows (one family, or none when the
+    store has one), so the first visitor after a start or a publish finds the reads kept."""
+    def step(name, fn):
+        try:
+            fn()
+        except Exception as e:  # one read failing must not hold up the rest
+            print(f"wbg warm: {name}: {e!r}", file=sys.stderr, flush=True)
+
+    step("cohorts", cohort_rows)
+    for name, fn in (("measures", measure_rows), ("types", type_rows), ("assets", asset_rows),
+                     ("about", about_counts)):
+        step(name, fn)
+    cohorts = [None, *cohort_rows()["value"].tolist()]
+    for c in cohorts:
+        step(f"commitments {c}", lambda c=c: commitments_of(c))
+        step(f"projects {c}", lambda c=c: projects_of(c))
+        step(f"families {c}", lambda c=c: warm_packages(c))
+    print("wbg warm: done", flush=True)
+
+
+def warm_packages(cohort):
+    """The Overview's package list for each family the cohort shows (one family, or none when the store has one)."""
+    found = list(dict.fromkeys(families_of(cohort)["family"].dropna().tolist()))
+    for f in (found if len(found) > 1 else [None]):
+        packages_of(f, cohort, None, {"status": "Coming up"})
+
+
+def keep_warm():
+    """The one background thread per process: warm, then look at wbg.data_as_of every few minutes and warm again
+    when a new publish has landed (the old publish's keys are dropped first)."""
+    while True:
+        try:
+            stamp = publish_stamp()
+            if stamp is not None and stamp != kit.peek(DATA_KEY):
+                old = kit.peek(DATA_KEY)
+                kit.put(DATA_KEY, stamp)
+                kit.forget(("wbg", old))
+                warm()
+        except Exception as e:  # a failed look waits for the next one
+            print(f"wbg warm: {e!r}", file=sys.stderr, flush=True)
+        time.sleep(DATA_CHECK_SECONDS)
+
+
+def start_warming():
+    """Starts keep_warm once per process: kit.cached keeps the thread it returns."""
+    return threading.Thread(target=keep_warm, name="wbg-warm", daemon=True).start()
+
+
+kit.cached(("wbg", "warming"), start_warming, seconds=None)
+
+
+@reactive.calc
+def cohort_list():
+    """The cohorts the store holds, from W.cohorts: value, kind (set or sector) and projects."""
+    return cohort_rows()
+
+
 def family_name(f):
     if f == NO_FAMILY:
         return "Other measures"
@@ -215,12 +331,6 @@ def package_measures(r):
 def cohort_value():
     """What the reader's cohort argument takes: None for every project, a set, or "sector:<name>"."""
     return input.cohort() or None
-
-
-@reactive.calc
-def cohort_list():
-    """The cohorts the store holds, from W.cohorts: value, kind (set or sector) and projects."""
-    return kit.cached(("wbg", "cohorts"), lambda: W.cohorts(kit.query_df), seconds=600)
 
 
 def cohort_label(value):
@@ -251,21 +361,20 @@ def everything():
     """The commitments of every family (the cohort's), whatever the instrument. A store published
     before families existed has no family: everything is then one group."""
     cohort = cohort_value()
-    df = kit.cached(("wbg", "commitments", cohort), lambda: W.commitments(kit.query_df, cohort))
+    df = commitments_of(cohort)
     return df if "family" in df else df.assign(family=None)
 
 
 @reactive.calc
 def all_measures():
-    m = kit.cached(("wbg", "measures"), lambda: W.measures(kit.query_df))
+    m = measure_rows()
     return m if "family" in m else m.assign(family=None)
 
 
 @reactive.calc
 def family_table():
     """W.families: one row per family and measure, the families the store holds."""
-    cohort = cohort_value()
-    return kit.cached(("wbg", "families", cohort), lambda: W.families(kit.query_df, cohort))
+    return families_of(cohort_value())
 
 
 @reactive.calc
@@ -297,8 +406,7 @@ def frame():
 def base():
     """The projects a share is taken of: every project of the cohort with a
     document read, with or without a commitment."""
-    cohort = cohort_value()
-    return kit.cached(("wbg", "projects", cohort), lambda: W.projects(kit.query_df, cohort))
+    return projects_of(cohort_value())
 
 
 def with_dates(pk):
@@ -319,11 +427,7 @@ def with_dates(pk):
 def package_frame(**filters):
     """The linked packages of the chosen family, cohort and instrument (of the commitments a package
     serves), with their link strength and date. W.packages_detail reads a family by membership."""
-    f, cohort, i = chosen(), cohort_value(), instrument()
-    key = ("wbg", "packages", f, cohort, i, tuple(sorted(filters.items())))
-    extra = {"instrument": i} if i else {}
-    return with_dates(kit.cached(key, lambda: W.packages_detail(kit.query_df, f, cohort=cohort, **extra, **filters),
-                                 seconds=120))
+    return with_dates(packages_of(chosen(), cohort_value(), instrument(), filters))
 
 
 @reactive.calc
@@ -333,12 +437,12 @@ def measure_table():
 
 @reactive.calc
 def type_table():
-    return kit.cached(("wbg", "types"), lambda: W.measure_types(kit.query_df))
+    return type_rows()
 
 
 @reactive.calc
 def asset_table():
-    return kit.cached(("wbg", "assets"), lambda: W.assets(kit.query_df))
+    return asset_rows()
 
 
 def by_projects():
@@ -484,7 +588,7 @@ def _card_clicked():
 
 def go_to(lens, value):
     """Open Explore on one country, project (by id), asset or measure."""
-    ui.update_navs("view", selected="Explore")
+    ui.update_navset("view", selected="Explore")
     with reactive.isolate():
         same = input.lens() == lens
     if same:
@@ -649,7 +753,7 @@ def enter(f, lens=None, value=None):
     if lens:
         go_to(lens, value)
     else:
-        ui.update_navs("view", selected="Overview")
+        ui.update_navset("view", selected="Overview")
 
 
 @reactive.effect
@@ -663,7 +767,7 @@ def _family_picked():
 @reactive.effect
 @reactive.event(input.go_home)
 def _go_home():
-    ui.update_navs("view", selected=HOME)
+    ui.update_navset("view", selected=HOME)
 
 
 @reactive.effect
@@ -694,9 +798,9 @@ def _one_place_at_a_time():
     if not many:
         ui.update_nav_panel("view", target=HOME, method="hide")
         if view == HOME:
-            ui.update_navs("view", selected="Overview")
+            ui.update_navset("view", selected="Overview")
     elif view in ("Overview", "Explore") and family.get() is None:
-        ui.update_navs("view", selected=HOME)
+        ui.update_navset("view", selected=HOME)
 
 
 def crumb():
@@ -1183,13 +1287,6 @@ with ui.nav_panel("Explore"):
                         "does not say it delivers the commitment). A link is the model's reading: a lead to check.")
 
         with ui.card():
-            ui.card_header("Committed in the text, but not about a digital asset")
-
-            @render.ui
-            def p_not_digital():
-                return not_digital_body(project_id=lens_frame()["project_id"].iloc[0], where_text="this project")
-
-        with ui.card():
             ui.card_header("Documents read")
 
             @render.ui
@@ -1322,14 +1419,6 @@ with ui.nav_panel("Explore"):
                 return heat_chart(lens_frame(), "type_name", "asset_name", ylab=short_type, xlab=short_asset,
                                   where={"measure_name": input.pick()}, of=lens_base(), label_w=220)
 
-        with ui.card():
-            ui.card_header("Committed in the text, but not about a digital asset")
-
-            @render.ui
-            def m_not_digital():
-                df = lens_frame()
-                return not_digital_body(label_set=df["label_set"].iloc[0], where_text="this measure")
-
 
 # ======================================================= about
 @reactive.effect
@@ -1341,12 +1430,9 @@ def _about_has_no_panel():
 
 
 with ui.nav_panel("About"):
-
-    @render.ui
-    def about_page():
-        # The counts on the pipeline figure, read once and kept for six hours.
-        n = kit.cached(("wbg", "about"), lambda: W.about(kit.query_df), seconds=6 * 3600)
-        return cui.HTML(wbg_about.page(n))
+    # Written out with the page, not as a render output: an output in a panel that starts hidden never ran in
+    # the served app (Shiny 1.8: the view changed and the page stayed blank). The counts come from the stored read.
+    ui.div(cui.HTML(wbg_about.page(about_counts())))
 
 
 ui.nav_spacer()
@@ -1482,44 +1568,6 @@ def also_here(lens, value, name):
         return None
     return cui.div(cui.span(f"{name} also has commitments in ", class_="small me-1", style="color:#4b5563"), *out,
                    class_="mb-3")
-
-
-NOT_DIGITAL_SHOWN = 5       # sentences listed before "show more"
-
-
-def not_digital_body(*, project_id=None, label_set=None, where_text="here"):
-    """The small section for what the measure rule keeps but the digital question leaves out: sentences that
-    commit to something and are not about a digital technology. They count nowhere else on the dashboard."""
-    cohort, ms = cohort_value(), measure_table()["label_set"].tolist()
-    ask = [label_set] if label_set else ms
-    nd = kit.cached(("wbg", "notdigital", project_id, tuple(ask), cohort),
-                    lambda: W.not_digital(kit.query_df, project_id, ask, cohort=cohort), seconds=120)
-    if len(nd):
-        # keep_blank: a sentence the digital question leaves out may have no instrument; it is shown whichever is chosen
-        nd = by_instrument(nd, keep_blank=True)
-    note = cui.p("These sentences pass the measure rule but the digital question reads them as not about a digital "
-                 "technology, so they are in no count, chart or download above. They are listed so that what the rule "
-                 "leaves out can be seen. The models' reading, not a person's.", class_="small mb-2",
-                 style="color:#4b5563; max-width: 100ch")
-    if nd.empty:
-        return cui.div(cui.p(f"None for {where_text}.", class_="mb-1"), note, class_="wbg-notdig")
-    nd = nd.sort_values("posterior_probability", ascending=False)
-
-    def item(r):
-        return cui.div(cui.div(kit.tag(r.project_name, "plain", title="Project"), kit.tag(r.measure_name, "solid", title="Measure")),
-                       kit.quote(r.text, strength(r.posterior_probability), source(r.document_kind, r.document_date),
-                                 cui.a(f"page {int(r.page_number)}", href=r.pdf_url, target="_blank")
-                                 if r.pdf_url and pd.notna(r.page_number) else None), class_="mb-2")
-    items = [item(r) for r in nd.head(NOT_DIGITAL_SHOWN * 4).itertuples()]
-    shown, more = items[:NOT_DIGITAL_SHOWN], items[NOT_DIGITAL_SHOWN:]
-    return cui.div(
-        cui.p(cui.tags.b(f"{plural(len(nd), 'sentence')}"), f" in {plural(nd['project_id'].nunique(), 'project')}", class_="mb-1"),
-        note, *shown,
-        cui.tags.details(cui.tags.summary(f"Show {plural(len(more), 'more sentence')}",
-                                          class_="small fw-semibold text-primary mb-2", style="cursor:pointer"), *more)
-        if more else None,
-        cui.p(f"{len(nd) - NOT_DIGITAL_SHOWN * 4:,} more are not shown.", class_="small") if len(nd) > NOT_DIGITAL_SHOWN * 4 else None,
-        class_="wbg-notdig")
 
 
 def facts(name, kind, df, definition=None, note=None, *, of=None, of_what=None):

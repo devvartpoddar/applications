@@ -39,7 +39,6 @@ CSS = """
 .wbg-link { font-weight: 600; }
 .wbg-link.strong { color: var(--k-blue); }
 .wbg-link.asset { color: var(--k-ink2); }
-.wbg-notdig { border-left: 3px solid var(--k-line); padding-left: 12px; }
 .wbg-lead { max-width: 110ch; }
 .wbg-bar-note { font-size: var(--k-fs-s); color: var(--k-muted); margin: 6px 0 0; }
 """

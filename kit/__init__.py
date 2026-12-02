@@ -8,7 +8,7 @@ in code here so no app has to remember them:
 - titles are short;
 - no pies or donuts for counts, no stacked bars.
 """
-from kit.cache import cached
+from kit.cache import cached, forget, peek, put
 from kit.cards import board, card, cards, dot, fold, quote, tag
 from kit.clicks import on_click
 from kit.charts import bar, empty, figure, world
@@ -18,5 +18,6 @@ from kit.db import query, query_df
 from kit.frame import page, section, tile
 from kit.theme import brand, theme
 
-__all__ = ["bar", "bar_rows", "board", "brand", "cached", "card", "cards", "dot", "empty", "figure", "fold", "heat_table", "on_click",
-           "page", "query", "query_df", "quote", "section", "tag", "theme", "tile", "world"]
+__all__ = ["bar", "bar_rows", "board", "brand", "cached", "card", "cards", "dot", "empty", "figure", "fold", "forget",
+           "heat_table", "on_click", "page", "peek", "put", "query", "query_df", "quote", "section", "tag", "theme",
+           "tile", "world"]
