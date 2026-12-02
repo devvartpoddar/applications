@@ -98,13 +98,22 @@ def _n(v, unit=None):
 
 
 def _p(v, fallback):
-    """A threshold as '0.80', from the control panel when it is given."""
-    return f"{float(v if v is not None else fallback):.2f}"
+    """A threshold as '0.80', from the control panel when it is given (else the fallback; 'n/a' when neither)."""
+    v = fallback if v is None else v
+    return "n/a" if v is None else f"{float(v):.2f}"
+
+
+def _grade(v):
+    """A grade on the 0 to 3 scale as '2' (as '2.5' if it were not whole); 'n/a' when it is missing."""
+    if v is None:
+        return "n/a"
+    v = float(v)
+    return f"{int(v)}" if v.is_integer() else f"{v:g}"
 
 
 class _Figure:
     """The pipeline drawn as SVG: boxes on a fixed grid, arrows with a count."""
-    W, H = 1350, 1530
+    W, H = 1350, 1744
 
     def __init__(self):
         self.o, self.top = [], []
@@ -160,19 +169,22 @@ class _Figure:
 def figure(n: dict) -> str:
     """The pipeline figure. Steps are numbered in three groups: P preparation,
     C classification, O combination and output. The same step applied to
-    measures and to assets carries the same number."""
+    measures and to assets carries the same number. The digital question is a
+    second decision on a measure's sentences, between C4 and C5; it has no
+    number of its own."""
     g = lambda group, key: (n.get(group) or {}).get(key)
     fl, st = n.get("floors") or {}, n.get("settings") or {}
-    floor, cyber = _p(fl.get("floor.default"), 0.8), _p(fl.get("floor.cyber_security"), 0.9)
     f_type, f_pair = _p(fl.get("floor.types"), 0.7), _p(st.get("pair_check_floor"), 0.58)
     f_asset, f_pkg, f_link = _p(fl.get("asset.floor"), 0.8), _p(fl.get("link.asset_yes"), 0.67), _p(st.get("link_floor"), 0.7)
+    band_low, band_context = _p(fl.get("band.low"), None), _p(fl.get("band.context"), None)
+    second_grade, dig = _grade(fl.get("band.second_grade")), _p(fl.get("digital.floor"), None)
     f = _Figure()
     AX, AW, MX, MW, BX, BW, FX, FW, CX, CW, DX, DW = 44, 156, 222, 160, 410, 290, 722, 148, 892, 208, 1122, 204
     ax, mx, bx, cx, dx = AX + AW / 2, MX + MW / 2, BX + BW / 2, CX + CW / 2, DX + DW / 2
     TX, TW = 560, 430
     tx = TX + TW / 2
-    for y, h, lab in ((6, 92, "SOURCES"), (106, 264, "PREPARATION"), (378, 762, "CLASSIFICATION"), (1148, 104, "STORES"),
-                      (1260, 264, "COMBINATION AND OUTPUT")):
+    for y, h, lab in ((6, 92, "SOURCES"), (106, 264, "PREPARATION"), (378, 976, "CLASSIFICATION"),
+                      (1362, 104, "STORES"), (1474, 264, "COMBINATION AND OUTPUT")):
         f.band(y, h, lab)
     f.box(AX, 24, AW, 58, "src", None, "Project records", "Projects database")
     f.box(TX, 24, TW, 58, "src", None, "Project documents", "Appraisal documents and later project papers")
@@ -184,7 +196,7 @@ def figure(n: dict) -> str:
           "One line per package across plan versions. Status from plan, notices and contracts.")
     f.box(DX, 280, DW, 76, "mod", "P4", "Embed", "Descriptions to vectors.", "EMBEDDING MODEL")
     sentences, packages = _n(g("text", "sentences"), "sentences"), _n(g("procurement", "packages"), "packages")
-    f.arrow([(tx, 82), (tx, 140)], _n(g("text", "documents"), "documents"))
+    f.arrow([(tx, 82), (tx, 140)], _n(g("text", "documents"), "documents"), "l")
     f.arrow([(tx, 226), (tx, 266)], sentences)
     records = [_n(g("procurement", "plans"), "plans"), _n(g("procurement", "notices"), "notices"),
                _n(g("procurement", "contracts"), "contracts")]
@@ -192,8 +204,8 @@ def figure(n: dict) -> str:
     f.arrow([(dx, 246), (dx, 280)], packages, "l")
     f.arrow([(tx, 342), (tx, 396), (bx, 396), (bx, 430)], sentences, at=(tx + 10, 369))
     f.arrow([(tx, 396), (cx, 396), (cx, 430)])
-    heads = ((bx, f"MEASURES · {_n(g('labels', 'measures')) or ''}"), (cx, f"DIGITAL ASSETS · {_n(g('labels', 'assets')) or ''}"),
-             (dx, "PACKAGES"))
+    heads = ((bx, f"MEASURES · {_n(g('labels', 'measures')) or ''}"),
+             (cx, f"DIGITAL ASSETS · {_n(g('labels', 'assets')) or ''}"), (dx, "PACKAGES"))
     for x, t in heads:
         f.o.append(f'<text class="h" x="{x - 14}" y="420" text-anchor="end">{t.rstrip(" ·")}</text>')
     f.o.append(f'<text class="h" x="{MX}" y="420">INPUTS</text>')
@@ -208,31 +220,38 @@ def figure(n: dict) -> str:
     f.box(BX, 604, BW, 134, "mod", "C2", "Grade",
           "Each kept sentence is read with the measure’s definition. The model returns a probability for each grade, "
           "0 to 3. Probability of commitment = P(grade 2) + P(grade 3).", "DECISION MODEL")
-    f.box(BX, 778, BW, 74, "rule", "C4", "Apply threshold",
-          f"Kept if the probability is {floor} or more ({cyber} for cybersecurity).")
+    f.box(BX, 778, BW, 150, "mod", "C4", "Second looks",
+          f"From a probability of {band_low}, the sentence is graded again with its paragraph beside it, and by the "
+          f"chat model. Kept when the mean of the two probabilities is {band_context} or more and the chat model’s "
+          f"grade is {second_grade} or more.", "DECISION AND CHAT MODELS")
+    f.box(BX, 962, BW, 104, "mod", None, "Digital question",
+          f"Is the sentence about a digital technology? Asked with its paragraph beside it. Kept at {dig} or more.",
+          "DECISION MODEL")
     tested = _n(g("measures", "overlap_tested"), "sentences tested")
-    f.box(BX, 886, BW, 120, "mod", "C5", "Resolve overlaps",
+    f.box(BX, 1100, BW, 120, "mod", "C5", "Resolve overlaps",
           "A sentence kept by two measures of one group is tested again for each, with the other definition beside it. "
           f"Kept at {f_pair} or more." + (f" {tested}." if tested else ""), "DECISION MODEL")
-    f.box(BX, 1040, BW, 92, "mod", "C6", "Assign types",
+    f.box(BX, 1254, BW, 92, "mod", "C6", "Assign types",
           f"Each sentence takes every type of its measure it fits at {f_type} or more.", "DECISION MODEL")
     kept = _n(g("measures", "kept"), "sentences")
     f.arrow([(bx, 564), (bx, 604)], _n(g("measure_routes", "shortlisted"), "sentences"))
     f.arrow([(bx, 738), (bx, 778)], _n(g("measure_routes", "graded"), "sentences"))
-    f.arrow([(bx, 852), (bx, 886)], _n(g("measures", "at_threshold"), "sentences"))
-    f.arrow([(bx, 1006), (bx, 1040)], kept)
+    f.arrow([(bx, 928), (bx, 962)], _n(g("measures", "at_threshold"), "sentences"))
+    f.arrow([(bx, 1066), (bx, 1100)], kept)
+    f.arrow([(bx, 1220), (bx, 1254)])
     typed = _n(g("measures", "with_type"))
-    f.arrow([(bx, 1132), (bx, 1174)], f"{kept} · {typed} with a type" if kept and typed else kept)
+    f.arrow([(bx, 1346), (bx, 1388)], f"{kept} · {typed} with a type" if kept and typed else kept)
     # assets
     f.box(CX, 430, CW, 134, "mod", "C1", "Shortlist",
           "As for measures, with each asset’s phrases and patterns." + routes("asset_routes"), "EMBEDDING MODEL")
     f.box(CX, 604, CW, 134, "mod", "C2", "Grade", "As for measures: does the project finance this asset?", "DECISION MODEL")
-    f.box(CX, 778, CW, 90, "rule", "C4", "Apply threshold",
-          f"Kept if the probability is {f_asset} or more. The most probable asset is kept.")
+    f.box(CX, 778, CW, 118, "rule", "C4", "Apply threshold",
+          f"Kept at {f_asset} or more; a sentence can keep more than one. Where none reaches it, the chat model’s asset "
+          "is used.")
     with_asset = _n(g("assets", "at_threshold"), "sentences")
     f.arrow([(cx, 564), (cx, 604)], _n(g("asset_routes", "shortlisted"), "sentences"), "l")
-    f.arrow([(cx, 738), (cx, 778)], _n(g("asset_routes", "graded"), "sentences"), "l")
-    f.arrow([(cx, 868), (cx, 1174)], with_asset, "l", at=(cx - 9 - 121, 1010))
+    f.arrow([(cx, 738), (cx, 778)], _n(g("asset_routes", "graded"), "sentences"), "r")
+    f.arrow([(cx, 896), (cx, 1388)], with_asset, "l", at=(cx - 9 - 121, 1142))
     # feedback
     added = [_n(g("measure_routes", "feedback_added")), _n(g("asset_routes", "feedback_added"))]
     f.box(FX, 596, FW, 154, "mod", "C3", "Feedback",
@@ -250,51 +269,59 @@ def figure(n: dict) -> str:
     f.box(MX, 768, MW, 96, "man", None, "Thresholds", "Set against graded samples" + (f": {graded}." if graded else "."))
     f.box(MX, 892, MW, 104, "mod", "C7", "Propose types", "Proposes further types for sentences that fit none.",
           "GENERATIVE MODEL")
-    f.box(MX, 1030, MW, 106, "man", None, "Types",
+    f.box(MX, 1290, MW, 106, "man", None, "Types",
           (f"{td} defined manually. {tp} proposed in C7 and accepted manually." if td and tp
            else "Defined manually, or proposed in C7 and accepted manually."))
-    for y in (482, 656, 815, 1100):
+    for y in (482, 656, 815, 1322):
         f.arrow([(MX + MW, y), (BX - 1, y)], dash=True)
-    f.arrow([(BX, 1070), (BX - 14, 1070), (BX - 14, 944), (MX + MW + 1, 944)])
-    f.arrow([(mx, 996), (mx, 1030)])
+    f.arrow([(BX, 1276), (BX - 14, 1276), (BX - 14, 944), (MX + MW + 1, 944)])
+    f.arrow([(mx, 996), (mx, 1290)])
     # packages
     buys = _n(g("procurement", "with_asset"), "packages")
     f.box(DX, 430, DW, 166, "mod", "C8", "Assign assets",
           f"The four assets closest to the package are tested: does it buy or build this asset? Assigned at {f_pkg} or more."
           + (f" {buys} buy or build a digital asset." if buys else ""), "DECISION MODEL")
     f.arrow([(dx, 356), (dx, 430)], packages, "l")
-    f.arrow([(dx, 596), (dx, 1174)], packages, "l", at=(dx - 9 - 115, 1010))
+    f.arrow([(dx, 596), (dx, 1388)], packages, "l", at=(dx - 9 - 115, 1224))
     # stores
-    f.box(AX, 1174, AW, 56, "st", None, "Projects", "Project fields")
-    f.box(BX, 1174, BW, 56, "st", None, "Measure findings", "Sentence, measure, type, probability")
-    f.box(CX, 1174, CW, 56, "st", None, "Asset map", "Sentence, asset")
-    f.box(DX, 1174, DW, 56, "st", None, "Packages", "Status, dates, assets")
-    f.arrow([(ax, 82), (ax, 1174)], _n(g("projects", "cohort"), "projects"), at=(ax + 9, 250))
+    f.box(AX, 1388, AW, 56, "st", None, "Projects", "Project fields")
+    f.box(BX, 1388, BW, 56, "st", None, "Measure findings", "Sentence, measure, type, probability")
+    f.box(CX, 1388, CW, 56, "st", None, "Asset map", "Sentence, asset")
+    f.box(DX, 1388, DW, 56, "st", None, "Packages", "Status, dates, assets")
+    f.arrow([(ax, 82), (ax, 1388)], _n(g("projects", "cohort"), "projects"), at=(ax + 9, 250))
     # combination
-    f.box(AX, 1300, CX + CW - AX, 96, "rule", "O1", "Assemble commitments",
+    f.box(AX, 1514, CX + CW - AX, 96, "rule", "O1", "Assemble commitments",
           "Kept sentences are joined to their asset and their project, then grouped: one commitment for each project, "
           "measure, type and asset. Only investment project financing is kept. The same wording within a project counts once.")
-    f.box(DX, 1290, DW, 134, "mod", "O2", "Link packages",
+    f.box(DX, 1504, DW, 134, "mod", "O2", "Link packages",
           f"Each commitment is tested against its project’s packages: would this package deliver it? Linked at {f_link} or more.",
           "DECISION MODEL")
-    f.arrow([(ax, 1230), (ax, 1300)], _n(g("projects", "in_scope"), "projects in scope"))
-    f.arrow([(bx, 1230), (bx, 1300)], kept)
-    f.arrow([(cx, 1230), (cx, 1300)], with_asset, "l")
-    f.arrow([(dx, 1230), (dx, 1290)], packages, "l")
-    f.arrow([(CX + CW, 1348), (DX - 1, 1348)])
-    f.box(AX, 1456, DX + DW - AX, 56, "out", "O3", "Dashboard",
+    f.arrow([(ax, 1444), (ax, 1514)], _n(g("projects", "in_scope"), "projects in scope"))
+    f.arrow([(bx, 1444), (bx, 1514)], kept)
+    f.arrow([(cx, 1444), (cx, 1514)], with_asset, "l")
+    f.arrow([(dx, 1444), (dx, 1504)], packages, "l")
+    f.arrow([(CX + CW, 1562), (DX - 1, 1562)])
+    f.box(AX, 1670, DX + DW - AX, 56, "out", "O3", "Dashboard",
           "Overview and Explore read the commitments with their sentences, source pages and linked packages. "
           "Rebuilt at each data load.")
     mid = AX + (CX + CW - AX) / 2
     c, cp = _n(g("measures", "commitments"), "commitments"), _n(g("measures", "commitment_projects"), "projects")
-    f.arrow([(mid, 1396), (mid, 1456)], f"{c} in {cp}" if c and cp else c)
+    f.arrow([(mid, 1610), (mid, 1670)], f"{c} in {cp}" if c and cp else c)
     lp, lc = _n(g("procurement", "linked_packages"), "packages"), _n(g("procurement", "linked_commitments"), "commitments")
-    f.arrow([(dx, 1424), (dx, 1456)], f"{lp} linked to {lc}" if lp and lc else lp, "l")
+    f.arrow([(dx, 1638), (dx, 1670)], f"{lp} linked to {lc}" if lp and lc else lp, "l")
     return f.svg("Pipeline. Project documents are read into sentences and embedded. Sentences are shortlisted, graded, "
                  "extended by feedback and thresholded in parallel for measures and digital assets; measures then pass "
-                 "an overlap check and receive types. Procurement records are cleaned, embedded and assigned assets. "
-                 "Projects, measure findings, the asset map and packages are stored, assembled into commitments, linked "
-                 "to packages and shown in the dashboard.")
+                 "a second look, a digital question, an overlap check and receive types. Procurement records are cleaned, "
+                 "embedded and assigned assets. Projects, measure findings, the asset map and packages are stored, "
+                 "assembled into commitments, linked to packages and shown in the dashboard.")
+
+
+def _sets_note(p: dict) -> str:
+    """The cohort row's note: how many projects each of the three sets holds (empty when a count is missing)."""
+    d, c, s = p.get("set_digital"), p.get("set_digital_contributor"), p.get("set_sectoral")
+    if d is None or c is None or s is None:
+        return ""
+    return f"{int(d):,} digital-led, {int(c):,} digital contributor and {int(s):,} sectoral projects."
 
 
 def _scope(n: dict) -> str:
@@ -306,7 +333,7 @@ def _scope(n: dict) -> str:
     not_approved, other = p.get("not_approved") or 0, p.get("other_instrument") or 0
     rest = cohort - with_doc - not_approved - other
     with_c = (n.get("measures") or {}).get("commitment_projects")
-    rows = [(cohort, "Projects in the cohort", "Digital projects and projects with a digital component, selected manually."),
+    rows = [(cohort, "Projects in the cohort", _sets_note(p)),
             (with_doc, "With a document read",
              f"Excluded: {not_approved} not yet approved, {other} policy loans and results-based programmes without one, "
              f"{rest} with no document found."),
@@ -321,7 +348,8 @@ def _scope(n: dict) -> str:
 def page(n: dict) -> str:
     """The whole About view as HTML."""
     fl = n.get("floors") or {}
-    floor, cyber = _p(fl.get("floor.default"), 0.8), _p(fl.get("floor.cyber_security"), 0.9)
+    band_low, band_context = _p(fl.get("band.low"), None), _p(fl.get("band.context"), None)
+    second_grade = _grade(fl.get("band.second_grade"))
     lab, p = n.get("labels") or {}, n.get("projects") or {}
     measures, assets = lab.get("measures") or 14, lab.get("assets") or 13
     types = (lab.get("types_defined") or 0) + (lab.get("types_proposed") or 0)
@@ -341,7 +369,7 @@ carried out. This page sets out the definitions, the scope, the pipeline, the mo
 <div><dt>Commitment</dt><dd>A statement in a project document that the project will or may finance, deliver or require a
 measure. The unit of count is one project, measure, type and digital asset, supported by at least one sentence.</dd></div>
 <div><dt>Measure</dt><dd>One of {measures} defined categories of action, for example backup power, early
-warning, or cloud strategy. Measures are kept in groups (climate resilience; cloud, datacenters and data), chosen on
+warning, or cloud strategy. Measures are kept in groups (climate resilience; cloud, datacenters and data; digital access solutions), chosen on
 the Home page; a group's counts never include another's.</dd></div>
 <div><dt>Type</dt><dd>A subcategory of a measure, for example cell broadcast within early warning.{f' {types} types;' if types else ''}
 a sentence may hold more than one.</dd></div>
@@ -359,8 +387,11 @@ country counts or on the map.</dd></div>
 </dl></section>
 
 <section><h3>Scope</h3>
-<p class="sub">The cohort was selected manually: digital projects and projects with a digital component. The app reports
-on those that are investment project financing and have a disclosed appraisal document or project paper.</p>
+<p class="sub">The cohort has three sets. Digital-led projects, whose object is a digital asset, and digital contributor
+projects, where a digital asset serves another sector's objective, were selected manually. Sectoral projects are the
+investment projects of four sectors (energy, health, urban and education), read in full whatever they say about
+digital. The app reports on those that are investment project financing and have a disclosed appraisal document or
+project paper.</p>
 {_scope(n)}</section>
 
 <section><h3>Pipeline</h3>
@@ -379,50 +410,48 @@ sentences. Every answer of the decision model is stored with the model version, 
 and is reused on later runs.</figcaption></figure></section>
 
 <section><h3>Models</h3>
-<p class="sub">Three models are used, each for one task. Versions are fixed, so a later run uses the same model.</p>
+<p class="sub">Three models are used. Versions are fixed, so a later run uses the same model.</p>
 <div class="models">
 <div class="model"><div class="role">Similarity</div><h4>Embedding model</h4><code>{MODELS['embedding']}</code>
 <p>Represents each sentence, search phrase and package description as a vector of 3,072 dimensions. Used in P2, P4, C1
 and C3: to shortlist sentences by cosine similarity to a definition's search phrases, and to find more sentences like
 those already graded 2 or 3. It takes no decision.</p></div>
 <div class="model"><div class="role">Classification</div><h4>Decision model</h4><code>{MODELS['decision']}</code>
-<p>Reads one item and one question and returns a probability for each permitted answer. Used in C2, C5, C6, C8 and O2:
-wherever the pipeline grades or tests.</p></div>
-<div class="model"><div class="role">Type proposal</div><h4>Generative model</h4><code>{MODELS['generative']}</code>
-<p>Used in C7: for kept sentences that fit none of a measure's defined types, it proposes further types. A proposed type
-is used only once accepted manually. It classifies nothing.</p></div>
+<p>Reads one item and one question and returns a probability for each permitted answer. Used in C2, in the second look
+and the digital question (C4), in C5, C6, C8 and O2: wherever the pipeline grades or tests.</p></div>
+<div class="model"><div class="role">Second look and types</div><h4>Chat model</h4><code>{MODELS['generative']}</code>
+<p>Grades every sentence from {band_low} up on the same 0 to 3 scale, gives a second opinion on a sentence's and a
+package's asset, and proposes further types for sentences that fit none (C7). A proposed type is used only once
+accepted manually.</p></div>
 </div>
 <div class="scale"><div class="strip">
 <div class="g"><b>0</b>Not described</div>
 <div class="g"><b>1</b>Background, existing provision or another party's work</div>
 <div class="g y"><b>2</b>The project may finance, deliver or require it</div>
 <div class="g y"><b>3</b>The project explicitly finances, delivers or requires it</div></div>
-<div class="brace"><div></div><div></div><div>Probability of commitment = P(2) + P(3). A sentence is kept at {floor} or
-more; {cyber} for cybersecurity.</div></div></div></section>
+<div class="brace"><div></div><div></div><div>Probability of commitment = P(2) + P(3). A sentence is considered from {band_low}.
+It is kept when the mean with its paragraph-aware probability reaches {band_context}, the chat model grades it
+{second_grade} or more, and it is about a digital technology.</div></div></div></section>
 
 <section><h3>Limitations and next steps</h3>
 <p class="sub">Read the figures in this app with these in mind.</p>
 <ol class="limits">
-<li><h4>The method is tuned, not trained</h4><p>Definitions, search phrases and thresholds were adjusted against
-{f'{int(graded):,}' if graded else 'a sample of'} graded sentences. No model was trained, and no held-out sample has been
-graded, so the precision shown per measure is measured on the data used for tuning and may be optimistic. Against that,
-the graded sentences were drawn mostly near the threshold, where classification is hardest.</p>
-<p class="next"><b>Next:</b> grade a random evaluation sample.</p></li>
+<li><h4>Accuracy is measured by models, not people</h4><p>Definitions, search phrases and thresholds were adjusted against
+{f'{int(graded):,}' if graded else 'a sample of'} graded sentences; no model was trained. On the held-out half of an
+evaluation sample graded by three models (December 2026), 92% of kept sentences were right, 81% when only an explicit
+commitment counts. Recall is lower and is undercounted: the sample can only measure what the pipeline asked about.</p></li>
 <li><h4>Asset attribution is conservative</h4><p>A commitment carries a digital asset only when its own sentence names
 one, and a sentence keeps one asset. Inheritance from the surrounding paragraph is switched off. About half of
 commitments therefore carry no asset.</p><p class="next"><b>Next:</b> improve asset recall without loosening precision.</p></li>
-<li><h4>The probability layer is not applied</h4><p>Decisions use the decision model's probability directly against a
-fixed threshold. A layer that adjusts it using graded neighbouring sentences has been fitted but did not outperform the
-direct probability in testing, so it is switched off.</p><p class="next"><b>Next:</b> rebuild and validate the layer.</p></li>
 <li><h4>A re-asked sentence can change grade</h4><p>The decision model does not return the identical answer every time:
 in a repeat test on 160 sentences, 5% of grades changed. Stored answers are reused, so published figures are stable, but
 a full re-run would move a small share of decisions.</p></li>
 <li><h4>Package links are low confidence</h4><p>The link between a commitment and a package ranked only modestly above
 chance on the graded sample, and most commitments have no linked package. Treat a link as a lead.</p>
 <p class="next"><b>Next:</b> revise the link question and grade a larger sample.</p></li>
-<li><h4>Types are precise but incomplete</h4><p>An assigned type is correct about 85% of the time, but about 4 in 10 of
+<li><h4>Types are precise but incomplete</h4><p>An assigned type is correct 91% of the time, but 4 in 10 of
 the types a grader would assign are found. Many commitments show no type.</p></li>
-<li><h4>No check yet on sentences under many measures</h4><p>A small number of sentences are kept under three or more
+<li><h4>No check yet on sentences under many measures</h4><p>785 sentences (7.5% of kept sentences) are kept under three or more
 measures. Most are summary statements. They are counted under each measure.</p>
 <p class="next"><b>Next:</b> grade these and set a rule.</p></li>
 <li><h4>Documents record intent</h4><p>A commitment is what a document states the project will or may do. Neither a

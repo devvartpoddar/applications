@@ -28,7 +28,7 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
 
     navbar="<id>": an app of several views gets a dark bar across the top
     with the title and its tabs (top-level `with ui.nav_panel(...)` blocks;
-    the id is the one ui.update_navs names), and a top-level right-hand
+    the id is the one ui.update_navset names), and a top-level right-hand
     `ui.sidebar` beside every view. The subtitle then belongs on the first
     view, not in the bar.
 
