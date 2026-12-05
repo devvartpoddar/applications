@@ -1,9 +1,3 @@
-# shiny_mode: core
-# carbon: the World Bank carbon market tool. Its code and screens live in the
-# carbon repo (/ygg/projects/wbg_carbon_ai_tool, app/app.py); this file only serves them.
-from pathlib import Path
-
-import carbon
-from shiny.express import wrap_express_app
-
-app = wrap_express_app(Path(carbon.__file__).resolve().parents[2] / "app" / "app.py")
+# carbon: the carbon market tool (repository devvartpoddar/wbg_carbon_ai_tool). Everything is in that package:
+# a Shiny Core app with its own page, so it does not use kit or the house theme.
+from carbon.web import app  # noqa: F401
