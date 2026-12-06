@@ -61,14 +61,17 @@ change. Lock again here only when the project's own dependencies change.
 ## Keys
 
 What an app needs goes in `.secrets/env` on the box (owned by `ygg-apps`,
-mode 0600, one `KEY=value` per line); systemd hands those lines to Shiny
-Server, which passes its environment to every app. Example:
+mode 0600, one `KEY=value` per line). Shiny Server starts an app with
+`HOME`, `LANG` and `PATH` only, so the service's own environment never
+reaches it: `kit.keys` reads the file instead, when an app imports `kit`,
+and puts each line in the app's environment. Example:
 
 ```
 WBG_OPENROUTER_KEY=sk-...
 ```
 
 Then `sudo systemctl restart yggdrasil-apps`. Nothing here is ever committed.
+An app that does not use the kit's page still writes `import kit` first.
 
 ## The database
 
