@@ -65,7 +65,9 @@ until that lock is merged the sync fails, restarts nothing and says so.
   minutes, it runs as its own process (carbon starts `python -m carbon run`
   detached and the page polls the database), never inside the app's
   process: an apps sync restarts the apps, and a run inside one would
-  end with it.
+  end with it. Files it needs or writes go under the app role's home
+  (`~/.local/share/<app>`), never the temporary folder: the box empties
+  that at every restart of the apps, also under a run still going.
 - **Read-only on the agents' data.** Apps read `work` as `ygg-apps`; their
   own state goes in schema `apps`.
 - **Keys** live in `.secrets/env` on the box (`ygg-apps`, 0600), named
