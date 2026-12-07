@@ -1,0 +1,64 @@
+name: ci
+
+# One job, as in yggdrasil (each job bills a whole minute). It proves what
+# a merge here can break for every app: the code lints, the environment
+# installs from uv.lock, kit imports, the catalog names real apps, and an
+# app on kit (hello) serves its page. The projects the apps mount (carbon,
+# wbg_portfolio) are path dependencies to the box's checkouts, which CI
+# does not have: their own CI covers them, and their apps are not started.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: { python-version: '3.12' }   # the box's: Ubuntu 24.04
+      - run: pip install --quiet --require-hashes -r .github/ci-requirements.txt
+      - name: lint
+        run: ruff check .
+      - name: install from uv.lock, without the mounted projects
+        run: uv sync --frozen --no-install-package carbon --no-install-package wbg-portfolio
+      - name: kit imports, and the catalog names real apps
+        run: |
+          .venv/bin/python -c "import kit, kit.busy"
+          .venv/bin/python - <<'PY'
+          import json, pathlib, sys
+          cat = json.loads(pathlib.Path("apps/catalog.json").read_text())
+          apps = {p.name for p in pathlib.Path("apps").iterdir() if (p / "app.py").is_file()}
+          bad = [k for k in cat if k not in apps]
+          missing = sorted(apps - set(cat))
+          if bad:
+              sys.exit(f"apps/catalog.json names {bad}, which are not apps/<name>/app.py")
+          if missing:
+              print(f"::warning::not in apps/catalog.json (listed under Other): {missing}")
+          PY
+      - name: an app on kit serves its page
+        run: |
+          .venv/bin/shiny run apps/hello/app.py --port 8765 > shiny.log 2>&1 &
+          for _ in $(seq 60); do
+            curl -sf -o page.html http://127.0.0.1:8765/ && break
+            sleep 1
+          done
+          if ! grep -q "Hello" page.html 2>/dev/null; then
+            cat shiny.log
+            echo "::error::apps/hello did not serve its page"
+            exit 1
+          fi

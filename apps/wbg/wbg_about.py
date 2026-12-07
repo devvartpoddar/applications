@@ -335,8 +335,8 @@ def _scope(n: dict) -> str:
     with_c = (n.get("measures") or {}).get("commitment_projects")
     rows = [(cohort, "Projects in the cohort", _sets_note(p)),
             (with_doc, "With a document read",
-             f"Excluded: {not_approved} not yet approved, {other} policy loans and results-based programmes without one, "
-             f"{rest} with no document found."),
+             (f"Excluded: {not_approved} not yet approved, {other} policy loans and results-based programmes "
+              f"without one, {rest} with no document found.")),
             (in_scope, "Investment project financing", f"Excluded: {p.get('other_with_document') or 0} other operations with a document.")]
     if with_c is not None:
         rows.append((with_c, "With at least one commitment", ""))

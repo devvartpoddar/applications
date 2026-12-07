@@ -1,18 +1,50 @@
-"""Charts that follow the house rules by construction. Plotly, through
-shinywidgets' render_plotly; every figure gets the brand's colours and a
-plain layout, bars carry their values, and there is no pie here on purpose."""
+"""Charts that follow the house rules by construction: every figure gets
+the brand's colours and a plain layout, bars carry their values, and there
+is no pie here on purpose. `@kit.chart` puts one on the page."""
 from __future__ import annotations
 
-import plotly.graph_objects as go
-
 from kit.look import look, ramp
-from kit.theme import brand, palette
+from kit.theme import palette
+
+import functools
+from pathlib import Path
+
+import plotly
+import plotly.graph_objects as go
+from shiny import render
+from shiny import ui as cui
+
+# plotly.js as the plotly package ships it, served by the app beside its
+# page and cached by the browser: kit.page puts it in every page once.
+PLOTLY_JS = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
+
+
+def plotly_js():
+    """The <script> that loads plotly.js from the app itself (not a CDN:
+    the screenshot browser has no internet, and a visitor's may block one)."""
+    return cui.include_js(PLOTLY_JS, method="link")
+
+
+def chart(fn):
+    """A plotly figure as an output: `@kit.chart` over a function that returns
+    one (or None for nothing). It sends the figure's JSON — kilobytes — and
+    draws it with the plotly.js kit.page loaded. shinywidgets' render_plotly,
+    which this replaces, sent about 5 MB of widget code per chart per visitor
+    through the app's one process (measured 2026-12-07: two charts, 10.6 MB
+    over the socket against 17 KB). kit.on_click works on it the same way."""
+    @functools.wraps(fn)
+    def html():
+        fig = fn()
+        if fig is None:
+            return None
+        return cui.HTML(fig.to_html(full_html=False, include_plotlyjs=False,
+                                    config={"displayModeBar": False, "responsive": True}))
+    return render.ui(html)
 
 
 def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go.Figure:
     """Apply the house layout to any plotly figure."""
     p = palette()
-    b = brand()
     fig.update_layout(
         title={"text": title, "x": 0, "xanchor": "left", "font": {"size": 16}} if title else None,
         font={"family": look()["font"], "size": 13, "color": p.get("ink", "#1b1f24")},
@@ -28,7 +60,6 @@ def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go
     )
     fig.update_xaxes(showgrid=False, zeroline=False, linecolor=p.get("line", "#d9dde3"))
     fig.update_yaxes(gridcolor=p.get("line", "#d9dde3"), zeroline=False)
-    fig.layout.meta = {"brand": (b.get("meta") or {}).get("name")}
     return fig
 
 

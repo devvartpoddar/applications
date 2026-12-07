@@ -7,14 +7,14 @@ wants on the page it hands to `sys.displayhook` itself.
 """
 from __future__ import annotations
 
+from kit.theme import brand, theme
+
 import sys
 from contextlib import contextmanager
 
 from shiny import render
 from shiny import ui as cui
 from shiny.express import ui as xui
-
-from kit.theme import brand, theme
 
 
 def _show(tag) -> None:
@@ -33,11 +33,13 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
     view, not in the bar.
 
     css / script: an app's own rules and script, added to the kit's."""
-    from kit.cards import CSS
-    from kit.clicks import JS
     from kit.bars import CSS as BARS
+    from kit.cards import CSS
+    from kit.charts import plotly_js
+    from kit.clicks import JS
     from kit.heat import CSS as HEAT
-    from kit.look import css as look_css, js as look_js
+    from kit.look import css as look_css
+    from kit.look import js as look_js
     CSS = look_css() + CSS + HEAT + BARS + (css or "")
     JS = JS + look_js() + (script or "")
     if navbar:
@@ -46,9 +48,10 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
         # click script go in its header.
         xui.page_opts(title=title, window_title=title, theme=theme(), fillable=fillable, id=navbar,
                       navbar_options=cui.navbar_options(bg=ink, theme="dark"),
-                      header=cui.TagList(cui.tags.style(CSS), cui.tags.script(JS)))
+                      header=cui.TagList(plotly_js(), cui.tags.style(CSS), cui.tags.script(JS)))
         return
     xui.page_opts(window_title=title, theme=theme(), fillable=fillable)
+    _show(plotly_js())
     _show(cui.tags.style(CSS))
     _show(cui.tags.script(JS))
     with xui.div(class_="kit-header"):

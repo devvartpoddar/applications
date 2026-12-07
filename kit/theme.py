@@ -30,11 +30,16 @@ def _caller_dir() -> Path | None:
     return None
 
 
-@lru_cache(maxsize=8)
 def brand(path: str | None = None) -> dict:
-    """The brand file as a dict (colors, fonts) — for charts and custom CSS."""
+    """The brand file as a dict (colors, fonts) — for charts and custom CSS:
+    the app's own `_brand.yml` when it has one, else the house one."""
     p = Path(path) if path else _brand_path(_caller_dir())
-    with p.open() as fh:
+    return _brand(str(p.resolve()))
+
+
+@lru_cache(maxsize=8)
+def _brand(path: str) -> dict:
+    with open(path) as fh:
         return yaml.safe_load(fh) or {}
 
 

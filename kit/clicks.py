@@ -10,7 +10,7 @@ JS = """
     // Plotly replaces a chart's event emitter (gd._ev) when it redraws it,
     // which drops listeners: attach again whenever the emitter is new.
     if (!gd.on || !gd._ev || gd.__kitEv === gd._ev) return;
-    var out = gd.closest('.shiny-ipywidget-output, .shiny-bound-output');
+    var out = gd.closest('.shiny-bound-output');
     if (!out || !out.id) return;
     gd.__kitEv = gd._ev;
     gd.on('plotly_click', function (ev) {
