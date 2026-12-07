@@ -55,6 +55,15 @@ until that lock is merged the sync fails, restarts nothing and says so.
   - Read what does not change between visits once per process
     (`kit.cached`; `kit.theme()` already keeps its theme) and narrow it in
     pandas. Do not send one query per filter value.
+  - Fill those caches when the process starts, not when the first visitor
+    comes: a background thread reads what the first pages need (wbg's
+    `keep_warm`, carbon's `boot`). The apps sync starts every app right
+    after a restart (yggdrasil 1.7.3), so this runs before anyone visits.
+    An app whose reads take well under a second (`hello`) needs none.
+  - Notice new data by a cheap stamp on a timer (wbg looks at
+    `wbg.data_as_of` every few minutes), never by reading again on each
+    visit; then drop the old keys and fill the caches again in the
+    background.
   - Keep what goes to the browser small: aggregate before plotting, and
     show a chart with `@kit.plot`, never shinywidgets (a widget sends the
     whole plotly library, about 5 MB, with every chart).
