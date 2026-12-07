@@ -14,7 +14,7 @@ run an app locally; this file has the rules and the process.
    ships when the project merges. This repo only mounts it: a path
    dependency, a two-line `apps/<name>/app.py`, and a catalog entry.
    `apps/carbon` is the model. (`apps/wbg` predates this rule: its
-   interface is still here. Moving it into wbg-digital-resilience is open.)
+   interface is still here until it moves into wbg-digital-resilience.)
 2. **An app over the box's own data, with no project** (fitness, habits,
    the ledger, `hello`): it lives here, in `apps/<name>/`, built on `kit`.
 
@@ -44,8 +44,8 @@ Here:
 
 After that, a merge in the project reaches the app at the next apps sync:
 it fast-forwards the box's checkout and restarts the apps. Lock here again
-only when the project's own dependencies change (the sync leaves the
-project where it was and says so until the lock has moved).
+(`uv lock`, in a PR) only when the project's own dependencies change:
+until that lock is merged the sync fails, restarts nothing and says so.
 
 ## Rules for every app
 
@@ -80,6 +80,9 @@ project where it was and says so until the lock has moved).
    open PRs.
 2. The apps sync puts it on the box: Dev runs `sudo ygg apps sync`, or asks
    Iris to sync the apps. Only Dev starts it — not Claude, not a card.
+   When code moved it restarts every app and starts each again; a page
+   someone has open says "Disconnected from the server" until they reload.
+   A merge of only documents or tests restarts nothing.
 3. Look before calling it done: `app_screenshot(<name>)`, or
    `app_interact(<name>, steps)` for a tab or a window behind a click —
    never a button that spends money or changes data. The screenshot browser
