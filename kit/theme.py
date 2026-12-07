@@ -39,9 +39,18 @@ def brand(path: str | None = None) -> dict:
 
 
 def theme(path: str | None = None) -> ui.Theme:
-    """The Shiny theme built from the brand file. Pass to ui.page_opts(theme=...)."""
+    """The Shiny theme built from the brand file. Pass to ui.page_opts(theme=...).
+    One per brand file per process: Shiny Express runs app.py again for every
+    visitor, and a new Theme compiles its Sass again (0.7 to 1.2 s), on the
+    one event loop that serves everyone else's clicks. Shiny keeps the
+    compiled CSS on the instance, so the instance is what is kept."""
     p = Path(path) if path else _brand_path(_caller_dir())
-    return ui.Theme.from_brand(p)
+    return _theme(str(p.resolve()))
+
+
+@lru_cache(maxsize=8)
+def _theme(path: str) -> ui.Theme:
+    return ui.Theme.from_brand(path)
 
 
 def palette() -> dict[str, str]:

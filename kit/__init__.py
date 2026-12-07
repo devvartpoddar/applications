@@ -14,6 +14,7 @@ from kit.cards import board, card, cards, dot, fold, quote, tag
 from kit.clicks import on_click
 from kit.charts import bar, empty, figure, world
 from kit.bars import bar_rows
+from kit.busy import running
 from kit.heat import heat_table
 from kit.db import query, query_df
 from kit.frame import page, section, tile
@@ -22,5 +23,5 @@ from kit.theme import brand, theme
 keys.load()          # every app that imports kit has the keys of .secrets/env in its environment
 
 __all__ = ["bar", "bar_rows", "board", "brand", "cached", "card", "cards", "dot", "empty", "figure", "fold", "forget",
-           "heat_table", "on_click", "page", "peek", "put", "query", "query_df", "quote", "section", "tag", "theme",
+           "heat_table", "on_click", "page", "peek", "put", "query", "query_df", "quote", "running", "section", "tag", "theme",
            "tile", "world"]
