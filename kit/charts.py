@@ -3,6 +3,9 @@ with @kit.plot; every figure gets the brand's colours and a plain layout,
 bars carry their values, and there is no pie here on purpose."""
 from __future__ import annotations
 
+from kit.look import look, ramp
+from kit.theme import brand, palette
+
 import functools
 from pathlib import Path
 
@@ -11,9 +14,6 @@ import plotly.graph_objects as go
 from htmltools import HTMLDependency
 from shiny import render
 from shiny import ui as cui
-
-from kit.look import look, ramp
-from kit.theme import brand, palette
 
 # plotly.js as it ships inside the plotly package, so it always matches the
 # figures. Shiny sends it to a browser once, with the first chart, and the

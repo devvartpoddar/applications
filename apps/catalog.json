@@ -1,0 +1,20 @@
+{
+  "wbg": {
+    "title": "WBG Digital Resilience",
+    "collection": "World Bank",
+    "description": "What World Bank appraisal documents commit to for the digital assets a project finances, by measure, asset, country and project.",
+    "status": "live"
+  },
+  "carbon": {
+    "title": "Carbon markets",
+    "collection": "World Bank",
+    "description": "The carbon market tool, from the wbg_carbon_ai_tool project.",
+    "status": "live"
+  },
+  "hello": {
+    "title": "Hello",
+    "collection": "Box",
+    "description": "Proves the setup: the kit's page and theme, a round trip to the server, and the database link.",
+    "status": "demo"
+  }
+}

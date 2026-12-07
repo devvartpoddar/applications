@@ -12,11 +12,11 @@ before it, and its own shading, since its counts are of a different split.
 The total stays apart at the far right."""
 from __future__ import annotations
 
+from kit.look import ramp, ramp_ink
+
 import json
 
 from shiny import ui
-
-from kit.look import ramp, ramp_ink
 
 CSS = """
 .kit-heat-wrap { overflow-x: auto; padding-bottom: 2px; }

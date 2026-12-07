@@ -7,14 +7,14 @@ wants on the page it hands to `sys.displayhook` itself.
 """
 from __future__ import annotations
 
+from kit.theme import brand, theme
+
 import sys
 from contextlib import contextmanager
 
 from shiny import render
 from shiny import ui as cui
 from shiny.express import ui as xui
-
-from kit.theme import brand, theme
 
 
 def _show(tag) -> None:
@@ -33,11 +33,12 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
     view, not in the bar.
 
     css / script: an app's own rules and script, added to the kit's."""
+    from kit.bars import CSS as BARS
     from kit.cards import CSS
     from kit.clicks import JS
-    from kit.bars import CSS as BARS
     from kit.heat import CSS as HEAT
-    from kit.look import css as look_css, js as look_js
+    from kit.look import css as look_css
+    from kit.look import js as look_js
     CSS = look_css() + CSS + HEAT + BARS + (css or "")
     JS = JS + look_js() + (script or "")
     if navbar:

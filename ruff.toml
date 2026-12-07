@@ -1,0 +1,9 @@
+# ruff.toml — ruff's default rule set (CI runs `ruff check .`), with one
+# rule of this repo: `import kit` comes before every other import but
+# __future__, because importing kit puts the box's keys (.secrets/env) in
+# the environment, and a project's package may read them when imported.
+[lint.isort]
+section-order = ["future", "kit", "standard-library", "third-party", "first-party", "local-folder"]
+
+[lint.isort.sections]
+kit = ["kit"]

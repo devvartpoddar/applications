@@ -32,25 +32,32 @@ def _caller_dir() -> Path | None:
     return None
 
 
-@lru_cache(maxsize=8)
 def brand(path: str | None = None) -> dict:
-    """The brand file as a dict (colors, fonts) — for charts and custom CSS."""
+    """The brand file as a dict (colors, fonts) — for charts and custom CSS:
+    the app's own `_brand.yml` when it has one, else the house one."""
     p = Path(path) if path else _brand_path(_caller_dir())
-    with p.open() as fh:
+    return _brand(str(p.resolve()))
+
+
+@lru_cache(maxsize=8)
+def _brand(path: str) -> dict:
+    with open(path) as fh:
         return yaml.safe_load(fh) or {}
 
 
 def theme(path: str | None = None) -> ui.Theme:
     """The Shiny theme built from the brand file. Pass to ui.page_opts(theme=...).
-    Built once per process: Express runs app.py for every visitor, and
-    compiling the theme took about a second each time."""
+    One per brand file per process: Shiny Express runs app.py again for every
+    visitor, and a new Theme compiles its Sass again (0.7 to 1.2 s), on the
+    one event loop that serves everyone else's clicks. Shiny keeps the
+    compiled CSS on the instance, so the instance is what is kept."""
     p = Path(path) if path else _brand_path(_caller_dir())
-    return _theme(p.resolve())
+    return _theme(str(p.resolve()))
 
 
 @lru_cache(maxsize=8)
-def _theme(p: Path) -> ui.Theme:
-    return ui.Theme.from_brand(p)
+def _theme(path: str) -> ui.Theme:
+    return ui.Theme.from_brand(path)
 
 
 def palette() -> dict[str, str]:

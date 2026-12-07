@@ -14,8 +14,11 @@
 # renders a module docstring onto the page.
 from __future__ import annotations
 
+import kit
+
 import io
 import json
+import math
 import sys
 import threading
 import time
@@ -26,13 +29,11 @@ import plotly.graph_objects as go
 from shiny import reactive, render, req
 from shiny import ui as cui
 from shiny.express import input, session, ui
-
-import kit
 from wbg_portfolio import app as W
 
 sys.path.insert(0, str(Path(__file__).parent))
-import wbg_about  # noqa: E402  (the About view's HTML, beside this file)
-import wbg_look  # noqa: E402  (this app's rules and script, beside this file)
+import wbg_about
+import wbg_look
 
 kit.page("WBG Digital Resilience", navbar="view", css=wbg_look.CSS, script=wbg_look.SCRIPT)
 
@@ -42,18 +43,18 @@ kit.page("WBG Digital Resilience", navbar="view", css=wbg_look.CSS, script=wbg_l
 # before it is named here is shown under its id.
 FAMILIES = {
     "climate": ("Climate resilience",
-                "What projects commit to so that digital infrastructure withstands climate and disaster risk and "
-                "uses less energy: backup power, early warning, disaster recovery, climate-informed siting, "
-                "renewable energy and more.",
+                ("What projects commit to so that digital infrastructure withstands climate and disaster risk and "
+                 "uses less energy: backup power, early warning, disaster recovery, climate-informed siting, "
+                 "renewable energy and more."),
                 "Climate resilience commitments"),
     "cloud_data": ("Cloud, datacenters and data",
-                   "What projects commit to on hosting and data: datacenters, cloud strategy, migration and "
-                   "procurement, government cloud, and how data is classified, governed, hosted and shared.",
+                   ("What projects commit to on hosting and data: datacenters, cloud strategy, migration and "
+                    "procurement, government cloud, and how data is classified, governed, hosted and shared."),
                    "Cloud, datacenter and data commitments"),
     "solutions": ("Digital access solutions",
-                  "What projects commit to on getting people and institutions online: rural connectivity, "
-                  "including schools and health facilities; energy for digital infrastructure and digital tools "
-                  "for energy services; and affordable devices.",
+                  ("What projects commit to on getting people and institutions online: rural connectivity, "
+                   "including schools and health facilities; energy for digital infrastructure and digital tools "
+                   "for energy services; and affordable devices."),
                   "Digital access commitments"),
 }
 HOME = "Home"
@@ -223,6 +224,14 @@ def about_counts():
     return stored(("about",), lambda: W.about(kit.query_df))
 
 
+def about_html():
+    try:
+        return stored(("about_html",), lambda: wbg_about.page(about_counts()))
+    except Exception as e:  # noqa: BLE001 — whatever failed, the rest of the app still opens
+        print(f"wbg about: {e!r}", file=sys.stderr, flush=True)
+        return "<p class='text-secondary'>The About page needs the database, which did not answer. Reload in a minute.</p>"
+
+
 def commitments_of(cohort):
     return stored(("commitments", cohort), lambda: W.commitments(kit.query_df, cohort))
 
@@ -261,7 +270,7 @@ def warm():
     def step(name, fn):
         try:
             fn()
-        except Exception as e:  # one read failing must not hold up the rest
+        except Exception as e:  # noqa: BLE001 — one read failing must not hold up the rest
             print(f"wbg warm: {name}: {e!r}", file=sys.stderr, flush=True)
 
     step("cohorts", cohort_rows)
@@ -292,7 +301,7 @@ def keep_warm():
                 kit.put(DATA_KEY, stamp)
                 kit.forget(("wbg", old))
                 warm()
-        except Exception as e:  # a failed look waits for the next one
+        except Exception as e:  # noqa: BLE001 — a failed look waits for the next one
             print(f"wbg warm: {e!r}", file=sys.stderr, flush=True)
         time.sleep(DATA_CHECK_SECONDS)
 
@@ -706,7 +715,7 @@ with ui.sidebar(id="panel", position="right", open="closed", width=520, title="W
                    .agg(measures=("measure_name", lambda v: sorted(set(v))),
                         types=("type_name", lambda v: sorted(set(v))),
                         assets=("asset_name", lambda v: sorted(set(v))),
-                        instruments=("instrument", lambda v: sorted(set(x for x in v if x))),
+                        instruments=("instrument", lambda v: sorted({x for x in v if x})),
                         stage=("stage", lambda v: min(v, key=lambda s: order.get(s, 99))),
                         p=("posterior_probability", "max"), page_number=("page_number", "first"),
                         pdf_url=("pdf_url", "first"), document_kind=("document_kind", "first"),
@@ -1400,8 +1409,8 @@ with ui.nav_panel("Explore"):
                 items = []
                 for t in c["type_name"]:
                     k = counts.loc[t]
-                    items.append(kit.card(short_type(t), [f"{share_text(k['projects'], len(of), base=False)} projects · "
-                                                          f"{plural(int(k['commitments']), 'commitment')}",
+                    items.append(kit.card(short_type(t), [(f"{share_text(k['projects'], len(of), base=False)} projects · "
+                                                          f"{plural(int(k['commitments']), 'commitment')}"),
                                                           defs.get(t, "Commitments that name no specific type." if t == W.NO_TYPE else "")],
                                           input_id="card",
                                           payload=drill_payload(f"{short_type(t)} · {input.pick()}",
@@ -1450,8 +1459,9 @@ def _about_has_no_panel():
 
 with ui.nav_panel("About"):
     # Written out with the page, not as a render output: an output in a panel that starts hidden never ran in
-    # the served app (Shiny 1.8: the view changed and the page stayed blank). The counts come from the stored read.
-    ui.div(cui.HTML(wbg_about.page(about_counts())))
+    # the served app (Shiny 1.8: the view changed and the page stayed blank). The page is built once per publish
+    # (this file runs for every visitor), and a database that does not answer costs the About view, not the app.
+    ui.div(cui.HTML(about_html()))
 
 
 ui.nav_spacer()
@@ -1459,18 +1469,17 @@ ui.nav_spacer()
 SEARCH_ICON = ('<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
                '<circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5" stroke-linecap="round"/></svg>')
 
-with ui.nav_control():
-    with ui.div(class_="wbg-top"):
-        ui.input_select("unit", None, UNITS, selected="commitments", width="195px")
-        ui.input_select("instrument", None, INSTRUMENTS, selected="", width="160px")
-        ui.input_select("cohort", None, {"": "All projects"}, selected="", width="200px")
-        with ui.div(class_="wbg-find", id="wbg_find"):
-            cui.tags.button(cui.HTML(SEARCH_ICON), type="button", class_="btn wbg-find-btn",
-                            title="Find a country, project, asset or measure",
-                            **{"aria-label": "Search", "onclick": "wbgFind()"})
-            with ui.div(class_="box", **{"data-bs-theme": "light"}):
-                ui.input_selectize("find", None, choices=[], width="360px",
-                                   options={"placeholder": "Find a country, project, asset or measure"})
+with ui.nav_control(), ui.div(class_="wbg-top"):
+    ui.input_select("unit", None, UNITS, selected="commitments", width="195px")
+    ui.input_select("instrument", None, INSTRUMENTS, selected="", width="160px")
+    ui.input_select("cohort", None, {"": "All projects"}, selected="", width="200px")
+    with ui.div(class_="wbg-find", id="wbg_find"):
+        cui.tags.button(cui.HTML(SEARCH_ICON), type="button", class_="btn wbg-find-btn",
+                        title="Find a country, project, asset or measure",
+                        **{"aria-label": "Search", "onclick": "wbgFind()"})
+        with ui.div(class_="box", **{"data-bs-theme": "light"}):
+            ui.input_selectize("find", None, choices=[], width="360px",
+                               options={"placeholder": "Find a country, project, asset or measure"})
 
 
 @reactive.effect
@@ -1614,7 +1623,7 @@ def native(v):
     """A value that goes into a click's payload as plain JSON."""
     if hasattr(v, "item"):
         v = v.item()
-    return int(v) if isinstance(v, float) and v == v and v == int(v) else v
+    return int(v) if isinstance(v, float) and not math.isnan(v) and v == int(v) else v
 
 
 def drill_payload(title, where, **more):

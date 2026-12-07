@@ -4,6 +4,8 @@
 # not a docstring: Express renders a module docstring onto the page.
 from __future__ import annotations
 
+import kit
+
 import os
 import platform
 import sys
@@ -12,15 +14,19 @@ from datetime import UTC, datetime
 from shiny import reactive, render
 from shiny.express import input, ui
 
-import kit
-
 kit.page("Hello", subtitle="If you can read this, Shiny Server is serving the apps repo.")
 
-STARTED = datetime.now(UTC)
+# Express runs this file for every visitor: the process's start is kept once.
+STARTED = kit.cached(("hello", "started"), lambda: datetime.now(UTC), seconds=None)
 
 
 def _db_summary():
-    """Tables per schema in work, or the reason the database is out of reach."""
+    """Tables per schema in work, or the reason the database is out of reach:
+    one read per 30 s for every visitor, not four per visitor."""
+    return kit.cached(("hello", "db"), _read_db, seconds=30)
+
+
+def _read_db():
     try:
         df = kit.query_df(
             """
@@ -32,8 +38,10 @@ def _db_summary():
             """
         )
         return df, None
-    except Exception as exc:  # noqa: BLE001 — the page shows the reason, whatever it is
-        return None, f"{type(exc).__name__}: {str(exc).strip().splitlines()[0][:200]}"
+    except Exception as exc:  # noqa: BLE001 — the page says the database is out of reach, whatever the reason
+        # The detail (socket paths, hosts) goes to the app's log, not to visitors.
+        print(f"hello: database: {type(exc).__name__}: {str(exc).strip()[:500]}", file=sys.stderr, flush=True)
+        return None, f"the database did not answer ({type(exc).__name__}); the app's log has the detail"
 
 
 with ui.layout_column_wrap(width="220px", fill=False):

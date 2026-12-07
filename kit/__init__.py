@@ -10,14 +10,14 @@ in code here so no app has to remember them:
 - no pies or donuts for counts, no stacked bars.
 """
 from kit import keys
+from kit.bars import bar_rows
 from kit.cache import cached, forget, peek, put
 from kit.cards import board, card, cards, dot, fold, quote, tag
-from kit.clicks import on_click
 from kit.charts import bar, empty, figure, plot, world
-from kit.bars import bar_rows
-from kit.heat import heat_table
+from kit.clicks import on_click
 from kit.db import query, query_df
 from kit.frame import page, section, tile
+from kit.heat import heat_table
 from kit.theme import brand, theme
 
 keys.load()          # every app that imports kit has the keys of .secrets/env in its environment
