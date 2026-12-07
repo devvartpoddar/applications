@@ -1,12 +1,51 @@
-"""Charts that follow the house rules by construction. Plotly, through
-shinywidgets' render_plotly; every figure gets the brand's colours and a
-plain layout, bars carry their values, and there is no pie here on purpose."""
+"""Charts that follow the house rules by construction. Plotly figures, shown
+with @kit.plot; every figure gets the brand's colours and a plain layout,
+bars carry their values, and there is no pie here on purpose."""
 from __future__ import annotations
 
+import functools
+from pathlib import Path
+
+import plotly
 import plotly.graph_objects as go
+from htmltools import HTMLDependency
+from shiny import render
+from shiny import ui as cui
 
 from kit.look import look, ramp
 from kit.theme import brand, palette
+
+# plotly.js as it ships inside the plotly package, so it always matches the
+# figures. Shiny sends it to a browser once, with the first chart, and the
+# browser keeps it; a redraw then sends only the figure.
+PLOTLY_JS = HTMLDependency("plotly.js", plotly.__version__,
+                           source={"subdir": str(Path(plotly.__file__).parent / "package_data")},
+                           script={"src": "plotly.min.js"})
+
+
+def plot(fn):
+    """Show the plotly figure a function returns (None shows nothing):
+
+        @kit.plot
+        def by_schema():
+            return kit.bar(...)
+
+    It is a render.ui: the figure goes to the page as plotly's own HTML, and
+    the kit's script (kit.clicks) makes a click on it an input. Use this,
+    not shinywidgets: a widget sends the whole plotly library again with
+    every redraw."""
+    @render.ui
+    @functools.wraps(fn)
+    def _out():
+        fig = fn()
+        if fig is None:
+            return None
+        html = fig.to_html(full_html=False, include_plotlyjs=False, validate=False,
+                           config={"responsive": True, "displaylogo": False},
+                           default_height=f"{fig.layout.height or 360}px",
+                           post_script="kitPlot('{plot_id}');")
+        return cui.TagList(PLOTLY_JS, cui.HTML(html))
+    return _out
 
 
 def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go.Figure:

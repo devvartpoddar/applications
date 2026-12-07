@@ -2,7 +2,7 @@
 app.py when it has one."""
 from __future__ import annotations
 
-import inspect
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,10 +23,12 @@ def _brand_path(start: Path | None) -> Path:
 
 
 def _caller_dir() -> Path | None:
-    for f in inspect.stack()[2:]:
-        p = Path(f.filename)
+    f = sys._getframe(2)
+    while f is not None:
+        p = Path(f.f_code.co_filename)
         if p.name == "app.py":
             return p.parent
+        f = f.f_back
     return None
 
 
@@ -39,8 +41,15 @@ def brand(path: str | None = None) -> dict:
 
 
 def theme(path: str | None = None) -> ui.Theme:
-    """The Shiny theme built from the brand file. Pass to ui.page_opts(theme=...)."""
+    """The Shiny theme built from the brand file. Pass to ui.page_opts(theme=...).
+    Built once per process: Express runs app.py for every visitor, and
+    compiling the theme took about a second each time."""
     p = Path(path) if path else _brand_path(_caller_dir())
+    return _theme(p.resolve())
+
+
+@lru_cache(maxsize=8)
+def _theme(p: Path) -> ui.Theme:
     return ui.Theme.from_brand(p)
 
 

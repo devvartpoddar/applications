@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 
 from shiny import reactive, render
 from shiny.express import input, ui
-from shinywidgets import render_plotly
 
 import kit
 
@@ -28,7 +27,7 @@ def _db_summary():
             SELECT n.nspname AS schema, count(c.oid) AS tables
             FROM pg_namespace n
             LEFT JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind IN ('r', 'v', 'm', 'p')
-            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
+            WHERE n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
             GROUP BY n.nspname ORDER BY tables DESC, schema
             """
         )
@@ -64,7 +63,7 @@ with kit.section("The database", "Tables per schema in `work`. Empty means the r
             return ui.div(ui.strong("No database: "), err, class_="alert alert-warning")
         return None
 
-    @render_plotly
+    @kit.plot
     def by_schema():
         df, err = _db_summary()
         if err or df is None or df.empty:

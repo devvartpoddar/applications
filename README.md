@@ -1,9 +1,10 @@
-# shiny
+# applications
 
 Every Shiny app hosted on yggdrasil, one folder each under `apps/`. The box
-serves this repo's `main` checkout at `/ygg/projects/shiny` with Shiny
-Server: `apps/<name>/app.py` is `https://apps.<domain>/<name>/`, and the
-root lists them.
+serves this repo's `main` checkout at `/ygg/projects/applications` with
+Shiny Server (one Python process per app, kept running):
+`apps/<name>/app.py` is `https://apps.<domain>/<name>/`, and the root lists
+them.
 
 ## Layout
 
@@ -21,15 +22,22 @@ pyproject.toml, uv.lock one environment for every app (.venv, built on the box b
 1. `mkdir apps/<name>` and write `app.py`. Start from `apps/hello/app.py`:
    `kit.page(...)` first, then tiles, sections and charts from `kit`.
 2. Need a library? Add it to `pyproject.toml`, run `uv lock`, commit the lock.
-3. Merge to `main`. On the box: `sudo ygg apps sync` (pulls, rebuilds
-   `.venv` if the lock moved, restarts every app on its next visit).
-4. Share it: a Cloudflare Access application for `apps.<domain>/<name>`
+   Check first that `kit` or Shiny does not already do it: every library is
+   in every app's environment.
+3. Run it locally (below) and look at every view before you merge.
+4. Merge to `main`. On the box: `sudo ygg apps sync`, or ask Iris to sync
+   the apps (pulls, rebuilds `.venv` if the lock moved, restarts the apps).
+5. Share it: a Cloudflare Access application for `apps.<domain>/<name>`
    with the emails that may open it — Dev's, in the Cloudflare dashboard.
 
 The house rules are in `kit` so nobody has to remember them: every tile and
 chart is labelled, bars show their values, titles are short, no pies, no
 stacked bars; long names on a bar chart or a grid are wrapped, never cut or
-turned. `kit` also has bars as rows (`bar_rows`), a grid of counts with totals (`heat_table`), a world map from
+turned. A chart is a plotly figure from `kit.bar`, `kit.world`, `kit.empty`
+or `kit.figure`, shown with `@kit.plot` on the function that returns it.
+Do not use shinywidgets for plotly: a widget sends the whole plotly library
+(about 5 MB) again with every redraw, where `@kit.plot` sends it once and
+then only the figure. `kit` also has bars as rows (`bar_rows`), a grid of counts with totals (`heat_table`), a world map from
 ISO country codes (`world`), clickable cards and a board of columns
 (`card`, `cards`, `board`), and `on_click(input, "<chart id>", fn)`, which
 hands a click on any plotly chart to the server (put the key you need in the
@@ -38,6 +46,20 @@ trace's customdata). For lists of findings there are tags told apart by form
 and opens in place (`quote`), a block that opens on a click (`fold`), and a
 cache shared by every session of an app (`cached`; Express runs `app.py`
 again for each visitor, so a dict in the app is new every time).
+
+## Keeping an app fast
+
+Every visitor of an app shares one Python process, and Express runs
+`app.py` again for each of them, so:
+
+- Read what does not change between visits once, with `kit.cached`, and
+  narrow it in pandas; do not send one query per filter value. The WBG app
+  keeps every read of the published store until the next publish (its
+  `stored` and `keep_warm`) and warms them in a background thread.
+- Keep a slow step (a model call, a search) behind a button, and say how
+  long it took.
+- A list that can run to hundreds of items shows the first few dozen and
+  says where the rest are (a download, another view).
 
 ## Linking an analysis repo
 
