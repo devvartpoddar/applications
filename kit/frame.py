@@ -39,6 +39,7 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
     from kit.heat import CSS as HEAT
     from kit.look import css as look_css
     from kit.look import js as look_js
+    _reconnect()
     CSS = look_css() + CSS + HEAT + BARS + (css or "")
     JS = JS + look_js() + (script or "")
     if navbar:
@@ -56,6 +57,17 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
         _show(cui.h2(title, class_="mt-3 mb-0"))
         if subtitle:
             _show(cui.p(subtitle, class_="text-secondary mb-3"))
+
+
+def _reconnect() -> None:
+    """A page whose connection drops (a laptop that slept, a network that changed, a restart of the
+    apps) comes back by itself: Shiny's own switch, which Shiny Server allows. Without it the page
+    turns grey and says "Disconnected from the server" until the visitor reloads. It comes back as a
+    new session, which is sent the page's inputs again: see AGENTS.md on what that asks of a button."""
+    from shiny.session import get_current_session
+    s = get_current_session()
+    if s is not None and not s.is_stub_session():
+        s.allow_reconnect(True)
 
 
 @contextmanager
