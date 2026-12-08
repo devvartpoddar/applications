@@ -69,6 +69,16 @@ until that lock is merged the sync fails, restarts nothing and says so.
     whole plotly library, about 5 MB, with every chart).
   - A list that can run to hundreds of items shows the first few dozen and
     says where the rest are (a download, another view).
+- **A dropped connection comes back by itself** (a laptop that slept, a
+  network that changed, the restart of a sync): `kit.page` switches on
+  Shiny's `session.allow_reconnect`, and an app that is not on `kit.page`
+  (carbon) calls it in its server function. The page comes back as a new
+  session, and the browser sends it again everything the page last sent:
+  every input, the count of every button, every `Shiny.setInputValue`. So
+  nothing that pays, deletes or writes may run on such a value alone: it
+  goes by a token the server gave this session when it showed the
+  confirmation (carbon's plan and remove), which a message sent again does
+  not carry. Reads and moves between views may run again.
 - **A step that costs money or takes more than a few seconds** goes behind
   a button with a confirmation and says how long it took. If it runs for
   minutes, it runs as its own process (carbon starts `python -m carbon run`
