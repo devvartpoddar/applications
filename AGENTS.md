@@ -13,8 +13,13 @@ run an app locally; this file has the rules and the process.
    the project's repo, runs there with `shiny run`, is tested there, and
    ships when the project merges. This repo only mounts it: a path
    dependency, a two-line `apps/<name>/app.py`, and a catalog entry.
-   `apps/carbon` is the model. (`apps/wbg` predates this rule: its
-   interface is still here until it moves into wbg-digital-resilience.)
+   `apps/carbon` is the model for an app with its own page, `apps/wbg`
+   for one built on `kit`: its pages are `wbg_portfolio.web` in
+   wbg-digital-resilience and import `kit` from this repo. Such an app
+   runs in this repo's environment, where `kit` is (`uv run shiny run
+   apps/wbg/app.py`), and its project does not list `kit`, shiny or
+   plotly as dependencies of its own: this repo depends on the project,
+   so the project cannot depend on this repo.
 2. **An app over the box's own data, with no project** (fitness, habits,
    the ledger, `hello`): it lives here, in `apps/<name>/`, built on `kit`.
 
@@ -22,7 +27,8 @@ run an app locally; this file has the rules and the process.
 
 In the project's repo:
 - a `pyproject.toml` naming its package, and a Shiny `App` object the
-  package exposes (carbon: `carbon.web:app`);
+  package exposes (carbon: `carbon.web:app`; wbg: `wbg_portfolio.web:app`,
+  a Shiny Express file wrapped with `shiny.express.wrap_express_app`);
 - keys read from environment variables (the box puts `.secrets/env` in the
   environment before the app is imported; a laptop sets them itself) —
   never a file under a box path;
