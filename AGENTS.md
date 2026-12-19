@@ -15,7 +15,7 @@ run an app locally; this file has the rules and the process.
    dependency, a two-line `apps/<name>/app.py`, and a catalog entry.
    `apps/carbon` is the model for an app with its own page, `apps/wbg`
    for one built on `kit`: its pages are `wbg_portfolio.web` in
-   wbg-digital-resilience and import `kit` from this repo. Such an app
+   the `wbg-portfolio` repository and import `kit` from this repo. Such an app
    runs in this repo's environment, where `kit` is (`uv run shiny run
    apps/wbg/app.py`), and its project does not list `kit`, shiny or
    plotly as dependencies of its own: this repo depends on the project,
