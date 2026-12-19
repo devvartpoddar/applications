@@ -10,7 +10,7 @@ import json
 from shiny import ui
 
 CSS = """
-.kb { display: flex; flex-direction: column; gap: 2px; }
+.kb { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; }
 .kb-row { display: grid; grid-template-columns: var(--kb-l, 220px) minmax(60px, 1fr); gap: 12px; align-items: center; width: 100%;
   min-height: var(--k-row-h); padding: 2px 4px; border-radius: var(--k-radius); }
 .kb-l { font-size: var(--k-size-s); line-height: var(--k-lh-s); text-align: right; overflow-wrap: normal; }
@@ -22,7 +22,14 @@ button.kb-t { background: none; border: 0; padding: 0; font: inherit; color: inh
 .kb-v { font-size: var(--k-fs-b); font-variant-numeric: tabular-nums; white-space: normal; }
 .kb-more { font-size: var(--k-fs-b); color: var(--k-muted); padding: 2px 4px; }
 .kb-v b { font-weight: 600; }
-@media (max-width: 576px) { .kb-row { grid-template-columns: 110px 1fr; gap: 8px; } }
+/* narrow (a phone): the name sits above its bar, which then keeps the whole width; the value never wraps under it */
+@container (max-width: 480px) {
+  .kb-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px 0; }
+  .kb-l { text-align: left; font-weight: 600; }
+  .kb-t { min-height: 44px; flex-wrap: nowrap; }
+  .kb-v { flex: none; }
+  button.kb-l { min-height: 44px; text-align: left; }
+}
 """
 
 
@@ -47,7 +54,7 @@ def bar_rows(rows, *, label_w: int = 220, value_w: int = 96, input_id: str = "ca
             track = ui.span(*track, class_="kb-t")
         label = (ui.tags.button(r["label"], {"type": "button", "class": "kb-l", "onclick": _js(input_id, r["nav"])})
                  if r.get("nav") is not None else ui.span(r["label"], class_="kb-l"))
-        attrs = {"class": "kb-row", "data-tip": r.get("tip") or f"{r['label']}\n{r['text']}"}
+        attrs = {"class": "kb-row", "data-tip": r.get("tip") or f"{r['label']}\n{r['text']}", "tabindex": "0"}
         if r.get("payload") is None:
             attrs["style"] = "cursor:default"
         out.append(ui.div(attrs, label, track))

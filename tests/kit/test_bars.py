@@ -27,3 +27,13 @@ def test_click_payloads_become_one_input():
     r = [{"label": "a", "value": 1, "text": "1", "payload": {"k": 1}, "nav": {"n": 2}}]
     html = str(bar_rows(r, input_id="pick"))
     assert html.count("Shiny.setInputValue(&quot;pick&quot;") == 2 or html.count('Shiny.setInputValue("pick"') == 2
+
+
+def test_narrow_bars_put_the_name_above_the_bar_by_container_not_by_page_width():
+    from kit import bars
+    assert "container-type: inline-size" in bars.CSS and "@container (max-width: 480px)" in bars.CSS
+    assert "@media" not in bars.CSS and "min-height: 44px" in bars.CSS
+
+
+def test_a_bar_row_can_be_reached_by_keyboard_for_its_tip():
+    assert 'tabindex="0"' in str(bar_rows(rows(1)))

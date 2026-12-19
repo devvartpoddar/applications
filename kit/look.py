@@ -104,21 +104,29 @@ def js() -> str:
     return """
 (function () {
   var tip = document.createElement('div'); tip.className = 'kit-tip'; document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(tip); });
-  function place(e) {
-    var w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 14, y = e.clientY + 16;
-    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
-    if (y + h > window.innerHeight - 8) y = e.clientY - h - 12;
-    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
-  }
-  document.addEventListener('mouseover', function (e) {
-    var t = e.target.closest && e.target.closest('[data-tip]');
-    if (!t) { tip.style.display = 'none'; return; }
+  var cur = null;
+  function show(t, x, y) {
     var lines = t.getAttribute('data-tip').split('\\n');
     tip.innerHTML = ''; var b = document.createElement('b'); b.textContent = lines[0]; tip.appendChild(b);
     lines.slice(1).forEach(function (l) { var d = document.createElement('div'); d.textContent = l; tip.appendChild(d); });
-    tip.style.display = 'block'; place(e);
-  });
-  document.addEventListener('mousemove', function (e) { if (tip.style.display === 'block') place(e); });
-  document.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+    tip.style.display = 'block'; cur = t; place(x, y);
+  }
+  function hide() { tip.style.display = 'none'; cur = null; }
+  function place(cx, cy) {
+    var w = tip.offsetWidth, h = tip.offsetHeight, x = cx + 14, y = cy + 16;
+    if (x + w > window.innerWidth - 8) x = cx - w - 14;
+    if (y + h > window.innerHeight - 8) y = cy - h - 12;
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
+  }
+  function at(t) { var r = t.getBoundingClientRect(); return [Math.min(r.left + 24, window.innerWidth - 24), r.bottom - 8]; }
+  function owner(e) { return e.target.closest && e.target.closest('[data-tip]'); }
+  // a mouse hovers; a finger taps (the tip stays until the next tap elsewhere); the keyboard focuses
+  document.addEventListener('mouseover', function (e) { var t = owner(e); if (t) show(t, e.clientX, e.clientY); else hide(); });
+  document.addEventListener('mousemove', function (e) { if (cur && e.pointerType !== 'touch') place(e.clientX, e.clientY); });
+  document.addEventListener('click', function (e) { var t = owner(e); if (!t) return hide(); var p = at(t); show(t, e.clientX || p[0], e.clientY || p[1]); });
+  document.addEventListener('focusin', function (e) { var t = owner(e); if (t) { var p = at(t); show(t, p[0], p[1]); } });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  document.addEventListener('mouseleave', hide);
 })();
 """

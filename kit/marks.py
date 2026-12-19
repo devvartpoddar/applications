@@ -30,6 +30,7 @@ CSS = """
 .kit-fold[open] > summary::before { content: "▾"; }
 .kit-fold[open] > summary { border-bottom: 1px solid var(--bs-border-color, #d9dde3); }
 .kit-fold > .body { padding: 10px; }
+@media (max-width: 576px) { .kit-fold > summary { min-height: 44px; align-items: center; } }
 .kit-fold .t { font-weight: 600; color: var(--bs-primary, #2458b3); }
 .kit-fold .s { font-size: var(--k-fs-b); color: var(--k-ink2); }
 """
@@ -42,7 +43,7 @@ def tag(text: str, kind: str = "plain", *, title: str | None = None):
     'tint' (blue wash), 'outline' (white with a border) or 'plain' (grey).
     Give each kind of thing on a page one form, so they can be told apart
     without reading."""
-    return ui.span(text, class_=f"kit-tag kit-tag-{kind if kind in TAG_KINDS else 'plain'}", **({"data-tip": title} if title else {}))
+    return ui.span(text, class_=f"kit-tag kit-tag-{kind if kind in TAG_KINDS else 'plain'}", **({"data-tip": title, "tabindex": "0"} if title else {}))
 
 
 def dot(text: str, color: str | None = None, *, hollow: bool = False):

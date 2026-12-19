@@ -22,6 +22,7 @@ CSS = """
 .kit-pill { display: inline-block; font-size: var(--k-fs-b); font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--bs-body-bg, #fff); }
 .kit-card { text-align: left; width: 100%; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #d9dde3); border-radius: 6px;
   padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; font-size: var(--k-fs-b); cursor: pointer; color: inherit; }
+@media (max-width: 576px) { .kit-card { min-height: 44px; padding: 8px 10px; } }
 .kit-card:hover { border-color: var(--bs-primary, #2458b3); }
 .kit-card .t { font-weight: 600; color: var(--bs-primary, #2458b3); }
 .kit-card .s { font-size: var(--k-fs-b); line-height: var(--k-lh-s); color: var(--k-ink2); }

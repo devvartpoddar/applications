@@ -32,3 +32,16 @@ def test_fold_opens_only_when_asked():
 
 def test_the_page_css_carries_the_marks():
     assert ".kit-tag" in marks.CSS and ".kit-fold" in marks.CSS
+
+
+def test_a_tag_with_a_tip_takes_focus_and_the_tip_script_opens_on_tap_and_focus():
+    from kit import look
+    assert 'tabindex="0"' in str(kit.tag("x", title="why")) and "tabindex" not in str(kit.tag("x"))
+    js = look.js()
+    assert "'click'" in js and "'focusin'" in js and "Escape" in js
+
+
+def test_fold_and_card_are_44px_high_on_a_phone():
+    import importlib
+    cards = importlib.import_module("kit.cards")     # kit.cards the name is the function
+    assert "min-height: 44px" in marks.CSS and "min-height: 44px" in cards.CSS
