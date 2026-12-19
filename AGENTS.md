@@ -109,12 +109,14 @@ path dependencies on checkouts under `/ygg/projects`, which only the box has, an
 another repository over the network in CI. So `apps/wbg/app.py` and `apps/carbon/app.py` are never imported in CI,
 `tests/apps/test_wbg.py` skips for want of `wbg_portfolio`, and `tests/kit/test_db.py` skips for want of a database.
 They run where the packages and the database are (the box, or a session with both); the projects' own CI covers
-their pages. Nor can CI check that `uv.lock` matches `pyproject.toml`; the box's sync does.
+their pages. Nor can CI check that `uv.lock` matches `pyproject.toml`; the box's sync does. Nor does CI look at a page: the phone
+tests in `tests/kit` compare CSS text, so a layout that scrolls sideways or cuts a label off is found only by
+looking (Shipping, point 3, at 1280 and 390).
 
 ## Shipping
 
-1. A branch and a PR; CI (lint, the lock, the tests, `kit`, the catalog,
-   `hello` starting) must pass. Claude may merge this repo; the agents
+1. A branch and a PR; CI (lint, the tests, `kit`, the catalog,
+   `hello` starting) must pass; the lock is checked only by the box's sync. Claude may merge this repo; the agents
    open PRs.
 2. The apps sync puts it on the box: Dev runs `sudo ygg apps sync`, or asks
    Iris to sync the apps. Only Dev starts it — not Claude, not a card.

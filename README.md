@@ -9,7 +9,7 @@ root lists them.
 
 ```
 apps/<name>/app.py      one app per folder (Shiny for Python, Express style)
-apps/<name>/_brand.yml  optional: an app's own look, named with `kit.page(brand_file=...)`; otherwise the house one
+apps/<name>/_brand.yml  optional: an app's own look, named with `kit.page(brand_file=...)`, which sets the Shiny theme, the CSS variables and the charts; otherwise the house one
 apps/catalog.json       how the landing page names, groups and describes each app
 kit/                    what every app shares — page frame, tiles, charts, the database, the cache
 _brand.yml              the house look (colours, fonts); kit.page reads it (`kit.theme.theme()`)
@@ -83,7 +83,7 @@ WBG tests skip without a database or the `wbg_portfolio` package).
 
 ## What the kit assumes
 
-- `bar` and `bar_rows`: values are numbers, not negative and not None (a bar's length is the value over the longest).
-- `heat_table`: counts start at 1; None or 0 is a blank cell, and the colour step is (count - 1) over the group's largest count less 1.
+- `bar` and `bar_rows`: values are numbers (numpy ones too), not negative and not None (a bar's length is the value over the longest).
+- `heat_table`: counts start at 1; None, NaN or 0 is a blank cell, and the colour step is (count - 1) over the group's largest count less 1.
 - `bar`'s lists (`x`, `y`, `text`, `hover`) and `world`'s are as long as each other; if not, the call stops and says which.
 - Phone: cells, name links, cards, folds and a quote's "show more" are 44 px high below 576 px wide; `heat_table` row names shrink to 120 px there.

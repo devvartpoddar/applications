@@ -21,7 +21,7 @@ def _fresh(key, seconds):
 
 def cached(key, fn, *, seconds: int | None = SECONDS):
     """fn()'s value, computed at most once per `seconds` for this key (any
-    hashable; start it with the app's name so two apps never share one).
+    hashable; start a tuple with the app's name so two apps never share one; forget() drops only tuple keys).
     seconds=None keeps it until forget() or put() replaces it: for a read
     that changes only when the data does. Safe for threads: a second caller
     for the same key waits for the first fill and takes its value."""

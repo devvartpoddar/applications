@@ -42,3 +42,9 @@ def test_a_long_column_word_widens_the_least_width():
     narrow = str(heat_table(["r"], ["ab"], [[1]]))
     num = lambda h: int(h.split("calc(var(--kh-label) + ")[1].split("px")[0])
     assert num(wide) > num(narrow)
+
+
+def test_a_nan_cell_is_blank_like_none():
+    nan = float("nan")
+    html = str(heat_table(["r"], ["a", "b"], [[nan, 3]]))
+    assert html.count('class="h e"') == 1 and ">3<" in html

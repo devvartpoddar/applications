@@ -16,6 +16,8 @@ from kit.clicks import click_js
 from kit.look import ramp, ramp_ink
 from kit.marks import nothing
 
+from math import isnan
+
 from shiny import ui
 
 # The layout numbers CSS and Python must agree on: the table's inline style hands them to the CSS as variables.
@@ -76,10 +78,11 @@ def heat_table(rows, cols, z, *, row_tot=None, col_tot=None, grand=None, keys=No
     text[i][j]: what a cell shows instead of its number. groups: [(label, number of columns)]
     in order, covering cols; each group is shaded on its own and set off by a divider.
     cell_w: the least a column gets (more when a word of its name needs it).
-    Assumes counts start at 1: a cell of None or 0 is blank, and a colour step is (count - 1) / (the group's largest - 1).
+    Assumes counts start at 1: a cell of None, NaN or 0 is blank, and a colour step is (count - 1) / (the group's largest - 1).
     No rows or no columns say so."""
     if not rows or not cols:
         return nothing()
+    z = [[None if isinstance(v, float) and isnan(v) else v for v in r] for r in z]     # NaN (an empty cell of a pandas pivot) is a blank, like None
     groups = groups or [(None, len(cols))]
     starts, at = [], 0
     for _, n in groups:

@@ -27,6 +27,7 @@ _DEFAULT = {
     # no-data grey, its last a deep blue; numbers on the darker half are written in white
     "ramp": ((185, 208, 239), (141, 179, 230), (90, 143, 214), (47, 104, 189), (19, 63, 140)), "ramp_light_text": 0.5,
     "bar_t": 0.62,
+    # exception: WBG's words (wbg_portfolio.web reads --k-inv, --k-pol); a rename needs both repositories changed in one sync
     "investment": ("#e1f1ed", "#17695a"), "policy": ("#fbefd9", "#8a5a00"),
     "radius": 4, "radius_lg": 6, "row_h": 30,
     # a tag told apart by form: the tint kind's wash, text and border, the outline kind's border

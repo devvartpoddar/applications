@@ -8,6 +8,7 @@ from kit.theme import palette
 
 import functools
 import logging
+from numbers import Real
 from pathlib import Path
 
 import plotly
@@ -102,18 +103,18 @@ def figure(fig: go.Figure, *, title: str | None = None, height: int = 360) -> go
 def bar(x, y, *, title: str | None = None, height: int | None = None, text: list[str] | None = None,
         hover: list[str] | None = None) -> go.Figure:
     """One series of vertical bars, values shown on each bar (for long names, kit.bar_rows: it
-    puts the name above the bar on a phone). Assumes y holds numbers that are not negative: the axis starts at 0.
+    puts the name above the bar on a phone). Assumes y holds numbers (numpy ones too) that are not negative: the axis starts at 0.
     text: what each bar shows instead of its value (e.g. "37 · 54%");
     hover: a full line per bar."""
     _same_length(x=x, y=y, **({"text": text} if text else {}), **({"hover": hover} if hover else {}))
-    text = text or [_number(v) if isinstance(v, (int, float)) else str(v) for v in y]
+    text = text or [_number(v) if isinstance(v, Real) else str(v) for v in y]
     hover = hover or [f"{k}: {t}" for k, t in zip(x, text)]
     fig = go.Figure(go.Bar(x=x, y=y, text=text, textposition="outside", name="", hovertext=hover,
                            hovertemplate="%{hovertext}<extra></extra>"))
     fig.update_traces(cliponaxis=False, marker_line_width=0)
     # Room past the longest bar for its value, and air between the bars.
     longest = max([len(t) for t in text] or [1])
-    top = max([v for v in y if isinstance(v, (int, float))] or [0]) * (1.12 + 0.02 * longest) or 1
+    top = max([v for v in y if isinstance(v, Real)] or [0]) * (1.12 + 0.02 * longest) or 1
     fig.update_yaxes(range=[0, top])
     fig.update_xaxes(automargin=True)
     fig.update_layout(bargap=0.35)
