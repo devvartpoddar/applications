@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 
 _store: dict = {}
+_epoch = 0          # forget() moves it on: a fill that began before cannot store its older result
 
 
 def cached(key, fn, *, seconds: int | None = 600):
@@ -16,8 +17,10 @@ def cached(key, fn, *, seconds: int | None = 600):
     hit = _store.get(key)
     if hit and (seconds is None or time.time() - hit[0] < seconds):
         return hit[1]
+    began = _epoch
     value = fn()
-    _store[key] = (time.time(), value)
+    if began == _epoch:
+        _store[key] = (time.time(), value)
     return value
 
 
@@ -33,6 +36,9 @@ def peek(key, default=None):
 
 
 def forget(prefix: tuple):
-    """Drop every key whose first items are prefix (a tuple): one app's reads of one data version."""
+    """Drop every key whose first items are prefix (a tuple): one app's reads of one data version.
+    A cached() fill still running is not stored when it ends (its caller still gets the value)."""
+    global _epoch
+    _epoch += 1
     for key in [k for k in list(_store) if isinstance(k, tuple) and k[:len(prefix)] == prefix]:
         _store.pop(key, None)

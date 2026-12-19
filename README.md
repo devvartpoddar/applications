@@ -16,7 +16,9 @@ _brand.yml              the house look (colours, fonts); kit.theme() reads it
 pyproject.toml, uv.lock one environment for every app (.venv, built on the box by uv)
 .secrets/env            KEY=value lines the apps get as environment (never committed)
 AGENTS.md               the rules every app follows, and how an app ships
-ruff.toml, .github/     lint (import kit first) and CI
+ruff.toml, .github/     lint (import kit first, imports sorted) and CI
+CODEMAP.md              every folder and file of kit/ and apps/, and what it is for
+tests/                  pytest: a file per kit file, the catalog, CODEMAP.md's shape
 ```
 
 ## Adding an app
@@ -36,10 +38,10 @@ or `kit.figure`, shown with `@kit.plot` on the function that returns it.
 Do not use shinywidgets for plotly: a widget sends the whole plotly library
 (about 5 MB) with every chart, where `@kit.plot` sends it once and then
 only the figure. `kit` also has bars as rows (`bar_rows`), a grid of counts
-with totals (`heat_table`), a world map from ISO country codes (`world`), clickable cards and a board of columns
-(`card`, `cards`, `board`), and `on_click(input, "<chart id>", fn)`, which
+with totals (`heat_table`), a world map from ISO country codes (`world`; a code that is not a country is logged and counted in `fig.layout.meta["left_off"]`), clickable cards and a board of columns
+(`card`, `cards`, `board`; `cards` and `bar_rows` show the first 48 and say how many more), and `on_click(input, "<chart id>", fn)`, which
 hands a click on any plotly chart to the server (put the key you need in the
-trace's customdata). For lists of findings there are tags told apart by form
+trace's customdata). For lists of findings (`kit.marks`) there are tags told apart by form
 (`tag`: solid, tint, outline), a status dot (`dot`), quoted text that clips
 and opens in place (`quote`), a block that opens on a click (`fold`), and a
 cache shared by every session of an app (`cached`; Express runs `app.py`
@@ -48,7 +50,7 @@ again for each visitor, so a dict in the app is new every time).
 ## Keys
 
 What an app needs goes in `.secrets/env` on the box (owned by `ygg-apps`,
-mode 0600, one `KEY=value` per line). Shiny Server starts an app with
+mode 0600, one `KEY=value` per line, no spaces around the `=`; a line that is not that is skipped and logged by name). Shiny Server starts an app with
 `HOME`, `LANG` and `PATH` only, so the service's own environment never
 reaches it: `kit.keys` reads the file instead, when an app imports `kit`,
 and puts each line in the app's environment. Example:
@@ -76,4 +78,5 @@ uv run shiny run --reload apps/hello/app.py
 
 The two projects are path dependencies at `/ygg/projects/<repo>`; without
 a clone there, leave them out as above (CI does the same). A project's own
-app runs in its own repo. Set `KIT_DATABASE_URL` to read a database.
+app runs in its own repo. Set `KIT_DATABASE_URL` to read a database. Tests: `uv run pytest` (the database and
+WBG tests skip without a database or the `wbg_portfolio` package).

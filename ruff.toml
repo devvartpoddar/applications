@@ -7,3 +7,7 @@ section-order = ["future", "kit", "standard-library", "third-party", "first-part
 
 [lint.isort.sections]
 kit = ["kit"]
+
+# Import sorting (I) is on, so the order above is checked, not just described.
+[lint]
+extend-select = ["I"]

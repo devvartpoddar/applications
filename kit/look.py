@@ -4,13 +4,14 @@ and policy colours, the lines and labels, the corner radius, how a thing that
 can be clicked behaves) is set here once. The HTML components
 read it as CSS variables (css()), the plotly figures read it as Python
 (look(), ramp()), so a chart and a table drawn by different tools cannot drift
-apart. The house palette in _brand.yml wins where it names a colour."""
+apart. The house palette in _brand.yml wins where it names a colour, and its body font where it names one;
+the type sizes are set here only."""
 from __future__ import annotations
 
-from kit.theme import palette
+from kit.theme import brand, palette
 
 _DEFAULT = {
-    "font": "Inter, system-ui, sans-serif",
+    "font": "Inter, system-ui, sans-serif",     # only if the brand file names no font
     # the one type scale: a page title and a big number, a subtitle, body text, small text (notes, labels, axes); two
     # weights (400, 600) and three greys (ink for text, ink2 for labels, muted for notes)
     "type": {"t": (22, 1.2), "h": (16, 1.3), "b": (14, 1.45), "s": (12.5, 1.45)},
@@ -29,9 +30,13 @@ _DEFAULT = {
 
 
 def look() -> dict:
-    """The look: the defaults, with the brand's palette over them."""
+    """The look: the defaults, with the brand's palette and body font over them. The type sizes are
+    this file's (the scale above), not _brand.yml's."""
     p = palette()
     out = dict(_DEFAULT)
+    family = ((brand().get("typography") or {}).get("base") or {}).get("family")
+    if family:
+        out["font"] = f"{family}, system-ui, sans-serif"
     for k in ("ink", "mist", "line", "blue"):
         if p.get(k):
             out[k] = p[k]
@@ -99,21 +104,29 @@ def js() -> str:
     return """
 (function () {
   var tip = document.createElement('div'); tip.className = 'kit-tip'; document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(tip); });
-  function place(e) {
-    var w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 14, y = e.clientY + 16;
-    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
-    if (y + h > window.innerHeight - 8) y = e.clientY - h - 12;
-    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
-  }
-  document.addEventListener('mouseover', function (e) {
-    var t = e.target.closest && e.target.closest('[data-tip]');
-    if (!t) { tip.style.display = 'none'; return; }
+  var cur = null;
+  function show(t, x, y) {
     var lines = t.getAttribute('data-tip').split('\\n');
     tip.innerHTML = ''; var b = document.createElement('b'); b.textContent = lines[0]; tip.appendChild(b);
     lines.slice(1).forEach(function (l) { var d = document.createElement('div'); d.textContent = l; tip.appendChild(d); });
-    tip.style.display = 'block'; place(e);
-  });
-  document.addEventListener('mousemove', function (e) { if (tip.style.display === 'block') place(e); });
-  document.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+    tip.style.display = 'block'; cur = t; place(x, y);
+  }
+  function hide() { tip.style.display = 'none'; cur = null; }
+  function place(cx, cy) {
+    var w = tip.offsetWidth, h = tip.offsetHeight, x = cx + 14, y = cy + 16;
+    if (x + w > window.innerWidth - 8) x = cx - w - 14;
+    if (y + h > window.innerHeight - 8) y = cy - h - 12;
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
+  }
+  function at(t) { var r = t.getBoundingClientRect(); return [Math.min(r.left + 24, window.innerWidth - 24), r.bottom - 8]; }
+  function owner(e) { return e.target.closest && e.target.closest('[data-tip]'); }
+  // a mouse hovers; a finger taps (the tip stays until the next tap elsewhere); the keyboard focuses
+  document.addEventListener('mouseover', function (e) { var t = owner(e); if (t) show(t, e.clientX, e.clientY); else hide(); });
+  document.addEventListener('mousemove', function (e) { if (cur && e.pointerType !== 'touch') place(e.clientX, e.clientY); });
+  document.addEventListener('click', function (e) { var t = owner(e); if (!t) return hide(); var p = at(t); show(t, e.clientX || p[0], e.clientY || p[1]); });
+  document.addEventListener('focusin', function (e) { var t = owner(e); if (t) { var p = at(t); show(t, p[0], p[1]); } });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  document.addEventListener('mouseleave', hide);
 })();
 """

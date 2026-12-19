@@ -1,6 +1,7 @@
 # _brand.yml — the house look, read by kit.theme (ui.Theme.from_brand) and
 # by Quarto. Change it here and every app follows; an app that needs its
-# own puts a _brand.yml in its folder and kit picks that one up.
+# own puts a _brand.yml in its folder and kit picks that one up. The body
+# font is read by kit.look too; type sizes are kit/look.py's alone.
 meta:
   name: Yggdrasil apps
 
@@ -33,8 +34,6 @@ typography:
       source: google
   base:
     family: Inter
-    size: 15px
-    line-height: 1.5
   headings:
     family: Inter
     weight: 600
