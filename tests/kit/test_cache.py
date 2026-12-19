@@ -45,3 +45,20 @@ def test_a_fill_started_before_forget_does_not_store_its_older_result():
     th.join(5)
     assert out == ["old"]       # its caller still gets what it asked for
     assert key not in cache._store
+
+
+def test_two_visitors_asking_at_once_fill_a_key_once():
+    calls, go = [], threading.Event()
+
+    def slow():
+        calls.append(1)
+        go.wait(0.3)
+        return 5
+
+    out = []
+    ts = [threading.Thread(target=lambda: out.append(kit.cached(("t", "twice"), slow))) for _ in range(4)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(5)
+    assert calls == [1] and out == [5] * 4

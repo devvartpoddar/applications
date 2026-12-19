@@ -59,7 +59,7 @@ until that lock is merged the sync fails, restarts nothing and says so.
   session blocks — a slow query, a model call, building a big page —
   everyone's clicks wait. So:
   - Read what does not change between visits once per process
-    (`kit.cached`; `kit.theme()` already keeps its theme) and narrow it in
+    (`kit.cached`; the kit already keeps its theme) and narrow it in
     pandas. Do not send one query per filter value.
   - Fill those caches when the process starts, not when the first visitor
     comes: a background thread reads what the first pages need (wbg's
@@ -101,6 +101,15 @@ until that lock is merged the sync fails, restarts nothing and says so.
   after the app (`CARBON_OPENROUTER_KEY`). Never committed.
 - **No error page shows a traceback.** A failed read says what is missing
   in the page and logs the rest.
+
+## What CI cannot check
+
+CI installs without the mounted projects (`--no-install-package carbon --no-install-package wbg-portfolio`): they are
+path dependencies on checkouts under `/ygg/projects`, which only the box has, and this repository does not clone
+another repository over the network in CI. So `apps/wbg/app.py` and `apps/carbon/app.py` are never imported in CI,
+`tests/apps/test_wbg.py` skips for want of `wbg_portfolio`, and `tests/kit/test_db.py` skips for want of a database.
+They run where the packages and the database are (the box, or a session with both); the projects' own CI covers
+their pages. Nor can CI check that `uv.lock` matches `pyproject.toml`; the box's sync does.
 
 ## Shipping
 

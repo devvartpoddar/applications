@@ -1,19 +1,23 @@
 import kit
-from kit.charts import wrap
 
 import logging
 
-
-def test_wrap_breaks_at_spaces_and_ends_long_names_with_an_ellipsis():
-    assert wrap("one two three four", 9) == "one two<br>three<br>four"
-    out = wrap("aaa bbb ccc ddd eee fff", 3, lines=2)
-    assert out == "aaa<br>bbb…"
+import pytest
 
 
-def test_bar_shows_values_and_wraps_horizontal_names():
-    fig = kit.bar(["a long name here", "b"], [1234, 5], horizontal=True, wrap_at=6)
-    assert list(fig.data[0].text) == ["1,234", "5"]
-    assert any("<br>" in t for t in fig.layout.yaxis.ticktext)
+def test_bar_shows_values_and_keeps_a_fraction():
+    fig = kit.bar(["a", "b", "c"], [1234, 5, 0.4])
+    assert list(fig.data[0].text) == ["1,234", "5", "0.4"]
+
+
+def test_bar_lists_of_different_length_stop_loudly():
+    with pytest.raises(ValueError, match="text has 1"):
+        kit.bar(["a", "b"], [1, 2], text=["x"])
+
+
+def test_world_lists_of_different_length_stop_loudly():
+    with pytest.raises(ValueError, match="names has 1"):
+        kit.world(["KE", "UG"], [1, 2], ["Kenya"])
 
 
 def test_empty_says_why():

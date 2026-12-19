@@ -3,25 +3,40 @@ Express runs app.py again for each visitor, so a dict in app.py is new every
 time; this one lives in the kit module and is filled once per process."""
 from __future__ import annotations
 
+import threading
 import time
+
+SECONDS = 600       # how long cached() keeps a value unless the caller says otherwise
 
 _store: dict = {}
 _epoch = 0          # forget() moves it on: a fill that began before cannot store its older result
+_fills: dict = {}   # one lock per key being filled: two visitors asking at once run fn once, not twice
+_fills_lock = threading.Lock()
 
 
-def cached(key, fn, *, seconds: int | None = 600):
+def _fresh(key, seconds):
+    hit = _store.get(key)
+    return hit if hit and (seconds is None or time.time() - hit[0] < seconds) else None
+
+
+def cached(key, fn, *, seconds: int | None = SECONDS):
     """fn()'s value, computed at most once per `seconds` for this key (any
     hashable; start it with the app's name so two apps never share one).
     seconds=None keeps it until forget() or put() replaces it: for a read
-    that changes only when the data does."""
-    hit = _store.get(key)
-    if hit and (seconds is None or time.time() - hit[0] < seconds):
+    that changes only when the data does. Safe for threads: a second caller
+    for the same key waits for the first fill and takes its value."""
+    if hit := _fresh(key, seconds):
         return hit[1]
-    began = _epoch
-    value = fn()
-    if began == _epoch:
-        _store[key] = (time.time(), value)
-    return value
+    with _fills_lock:
+        lock = _fills.setdefault(key, threading.Lock())
+    with lock:
+        if hit := _fresh(key, seconds):
+            return hit[1]
+        began = _epoch
+        value = fn()
+        if began == _epoch:
+            _store[key] = (time.time(), value)
+        return value
 
 
 def put(key, value):
