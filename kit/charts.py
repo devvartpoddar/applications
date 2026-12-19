@@ -7,6 +7,7 @@ from kit.look import look, ramp
 from kit.theme import brand, palette
 
 import functools
+import logging
 from pathlib import Path
 
 import plotly
@@ -14,6 +15,8 @@ import plotly.graph_objects as go
 from htmltools import HTMLDependency
 from shiny import render
 from shiny import ui as cui
+
+log = logging.getLogger("kit.charts")
 
 # plotly.js as it ships inside the plotly package, so it always matches the
 # figures. Shiny sends it to a browser once, with the first chart, and the
@@ -142,7 +145,8 @@ def world(iso2, values, names, *, title: str | None = None, height: int = 420, l
     """A world map of where something is. Every country with a value gets the
     same colour (hover gives the number); shaded=True grades the colour by
     value instead. Countries come as ISO 3166 alpha-2 codes; a code that is
-    not a country (a region) is left off, so say beside the map what it does
+    not a country (a region) is left off: how many were, is
+    fig.layout.meta["left_off"], and the log says so, so a page can say beside the map what it does
     not show. hover: a full line per country, in place of "name: value label"."""
     import pycountry
 
@@ -152,6 +156,9 @@ def world(iso2, values, names, *, title: str | None = None, height: int = 420, l
 
     hover = list(hover) if hover is not None else [f"{n}: {v:,} {label}" for v, n in zip(values, names)]
     rows = [(a3(c), v, n, h) for c, v, n, h in zip(iso2, values, names, hover) if a3(c)]
+    left_off = len(hover) - len(rows)
+    if left_off:
+        log.warning("world: %d of %d places have no country code and are not on the map", left_off, len(hover))
     fig = go.Figure(go.Choropleth(
         locations=[r[0] for r in rows], z=[r[1] for r in rows], text=[r[2] for r in rows],
         locationmode="ISO-3",
@@ -166,4 +173,5 @@ def world(iso2, values, names, *, title: str | None = None, height: int = 420, l
                     landcolor=L["mist"], bgcolor="rgba(0,0,0,0)", lataxis_range=[-50, 75])
     fig = figure(fig, title=title, height=height)
     fig.update_layout(margin={"l": 0, "r": 0, "t": 40 if title else 0, "b": 0})
+    fig.layout.meta = {**(fig.layout.meta or {}), "left_off": left_off}
     return fig

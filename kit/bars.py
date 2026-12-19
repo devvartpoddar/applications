@@ -20,6 +20,7 @@ button.kb-l:hover { color: var(--k-blue); text-decoration: underline; }
 button.kb-t { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; width: 100%; }
 .kb-f { display: block; flex: none; height: 18px; min-width: 2px; background: var(--k-bar); border-radius: var(--k-radius); }
 .kb-v { font-size: var(--k-fs-b); font-variant-numeric: tabular-nums; white-space: normal; }
+.kb-more { font-size: var(--k-fs-b); color: var(--k-muted); padding: 2px 4px; }
 .kb-v b { font-weight: 600; }
 @media (max-width: 576px) { .kb-row { grid-template-columns: 110px 1fr; gap: 8px; } }
 """
@@ -29,13 +30,15 @@ def _js(input_id: str, payload) -> str:
     return f"Shiny.setInputValue({json.dumps(input_id)}, {json.dumps(payload, default=str)}, {{priority: 'event'}})"
 
 
-def bar_rows(rows, *, label_w: int = 220, value_w: int = 96, input_id: str = "card"):
+def bar_rows(rows, *, label_w: int = 220, value_w: int = 96, input_id: str = "card", limit: int = 48):
     """rows: dicts label, value, text (what is written at the end), tip (the tooltip: what it is, a line break,
     the count), payload (what a click on the bar sends; none: not clickable), nav (what a click on the
-    name sends; none: the name is plain text) and color (a bar's own colour)."""
+    name sends; none: the name is plain text) and color (a bar's own colour).
+    Shows the first `limit` rows (bars still scaled to the longest of all) and says how many more."""
+    rows = list(rows)
     top = max([r["value"] for r in rows] or [0]) or 1
     out = []
-    for r in rows:
+    for r in rows[:limit]:
         fill = {"style": f"width:calc((100% - {value_w}px) * {r['value'] / top:.4f})" + (f";background:{r['color']}" if r.get("color") else "")}
         track = [ui.span(fill, class_="kb-f"), ui.span(r["text"], class_="kb-v")]
         if r.get("payload") is not None:
@@ -48,4 +51,6 @@ def bar_rows(rows, *, label_w: int = 220, value_w: int = 96, input_id: str = "ca
         if r.get("payload") is None:
             attrs["style"] = "cursor:default"
         out.append(ui.div(attrs, label, track))
+    if len(rows) > limit:
+        out.append(ui.span(f"and {len(rows) - limit} more", class_="kb-more"))
     return ui.div(*out, class_="kb", style=f"--kb-l:{label_w}px")

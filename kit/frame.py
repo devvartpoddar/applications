@@ -39,8 +39,9 @@ def page(title: str, *, subtitle: str | None = None, fillable: bool = False, nav
     from kit.heat import CSS as HEAT
     from kit.look import css as look_css
     from kit.look import js as look_js
+    from kit.marks import CSS as MARKS
     _reconnect()
-    CSS = look_css() + CSS + HEAT + BARS + (css or "")
+    CSS = look_css() + CSS + MARKS + HEAT + BARS + (css or "")
     JS = JS + look_js() + (script or "")
     if navbar:
         ink = (brand().get("color") or {}).get("palette", {}).get("ink", "#1b1f24")

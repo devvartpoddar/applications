@@ -4,13 +4,14 @@ and policy colours, the lines and labels, the corner radius, how a thing that
 can be clicked behaves) is set here once. The HTML components
 read it as CSS variables (css()), the plotly figures read it as Python
 (look(), ramp()), so a chart and a table drawn by different tools cannot drift
-apart. The house palette in _brand.yml wins where it names a colour."""
+apart. The house palette in _brand.yml wins where it names a colour, and its body font where it names one;
+the type sizes are set here only."""
 from __future__ import annotations
 
-from kit.theme import palette
+from kit.theme import brand, palette
 
 _DEFAULT = {
-    "font": "Inter, system-ui, sans-serif",
+    "font": "Inter, system-ui, sans-serif",     # only if the brand file names no font
     # the one type scale: a page title and a big number, a subtitle, body text, small text (notes, labels, axes); two
     # weights (400, 600) and three greys (ink for text, ink2 for labels, muted for notes)
     "type": {"t": (22, 1.2), "h": (16, 1.3), "b": (14, 1.45), "s": (12.5, 1.45)},
@@ -29,9 +30,13 @@ _DEFAULT = {
 
 
 def look() -> dict:
-    """The look: the defaults, with the brand's palette over them."""
+    """The look: the defaults, with the brand's palette and body font over them. The type sizes are
+    this file's (the scale above), not _brand.yml's."""
     p = palette()
     out = dict(_DEFAULT)
+    family = ((brand().get("typography") or {}).get("base") or {}).get("family")
+    if family:
+        out["font"] = f"{family}, system-ui, sans-serif"
     for k in ("ink", "mist", "line", "blue"):
         if p.get(k):
             out[k] = p[k]

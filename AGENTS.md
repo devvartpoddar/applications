@@ -74,7 +74,9 @@ until that lock is merged the sync fails, restarts nothing and says so.
     show a chart with `@kit.plot`, never shinywidgets (a widget sends the
     whole plotly library, about 5 MB, with every chart).
   - A list that can run to hundreds of items shows the first few dozen and
-    says where the rest are (a download, another view).
+    says where the rest are (a download, another view): `kit.bar_rows` and
+    `kit.cards` do this themselves (48, then "and N more"); a page that
+    builds its own list does it by hand.
 - **A dropped connection comes back by itself** (a laptop that slept, a
   network that changed, the restart of a sync): `kit.page` switches on
   Shiny's `session.allow_reconnect`, and an app that is not on `kit.page`
@@ -102,8 +104,8 @@ until that lock is merged the sync fails, restarts nothing and says so.
 
 ## Shipping
 
-1. A branch and a PR; CI (lint, the lock, `kit`, the catalog, `hello`
-   starting) must pass. Claude may merge this repo; the agents
+1. A branch and a PR; CI (lint, the lock, the tests, `kit`, the catalog,
+   `hello` starting) must pass. Claude may merge this repo; the agents
    open PRs.
 2. The apps sync puts it on the box: Dev runs `sudo ygg apps sync`, or asks
    Iris to sync the apps. Only Dev starts it — not Claude, not a card.
