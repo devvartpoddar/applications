@@ -33,5 +33,7 @@ packages = ["kit"]
 package = true
 
 [tool.uv.sources]
+# wbg_portfolio is the wbg-portfolio repository; its folder on the box keeps the repository's earlier
+# name. Renaming the folder means changing this path and the two lines of uv.lock that repeat it.
 wbg_portfolio = { path = "/ygg/projects/wbg-digital-resilience", editable = true }
 carbon = { path = "/ygg/projects/wbg_carbon_ai_tool", editable = true }

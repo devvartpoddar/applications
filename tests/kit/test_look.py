@@ -1,8 +1,4 @@
-from kit import look
-
-import importlib
-
-theme = importlib.import_module("kit.theme")     # kit.theme the name is the function
+from kit import look, theme
 
 
 def test_body_font_comes_from_the_brand_file_and_sizes_from_look():

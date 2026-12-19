@@ -1,4 +1,4 @@
-from kit import board, card, cards
+from kit import bar_rows, board, card, cards
 
 
 def make(n):
@@ -23,3 +23,13 @@ def test_short_list_and_a_generator_show_in_full():
 def test_board_columns_count_and_cut():
     html = str(board([("A", "", make(15)), ("B", "", make(2))], limit=12))
     assert html.count('class="kit-card"') == 14 and "and 3 more" in html
+
+
+def test_nothing_to_show_says_so_in_one_wording():
+    for html in (str(cards([])), str(board([])), str(bar_rows([]))):
+        assert "Nothing to show." in html
+
+
+def test_cards_are_44px_high_on_a_phone():
+    from kit import card_grid
+    assert "min-height: 44px" in card_grid.CSS

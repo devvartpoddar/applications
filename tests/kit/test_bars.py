@@ -1,5 +1,7 @@
 from kit import bar_rows
 
+import json
+
 
 def rows(n):
     return [{"label": f"r{i}", "value": float(n - i), "text": str(n - i)} for i in range(n)]
@@ -37,3 +39,10 @@ def test_narrow_bars_put_the_name_above_the_bar_by_container_not_by_page_width()
 
 def test_a_bar_row_can_be_reached_by_keyboard_for_its_tip():
     assert 'tabindex="0"' in str(bar_rows(rows(1)))
+
+
+def test_a_numpy_number_in_a_payload_does_not_stop_the_page():
+    import numpy as np
+    r = [{"label": "a", "value": 1, "text": "1", "payload": {"k": np.int64(3)}}]
+    assert "3" in str(bar_rows(r))
+    assert json.loads(json.dumps(1))

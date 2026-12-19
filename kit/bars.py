@@ -5,13 +5,18 @@ every other clickable thing does (see kit.heat, kit.cards); a row may also
 have a `nav` payload, which the click on its name sends instead."""
 from __future__ import annotations
 
-import json
+from kit.clicks import click_js
+from kit.look import LIST_LIMIT
+from kit.marks import nothing
 
 from shiny import ui
 
+LABEL_W = 220       # px for a row's name, above the phone width
+VALUE_W = 96        # px kept free at the end of the track for the value
+
 CSS = """
 .kb { container-type: inline-size; display: flex; flex-direction: column; gap: 2px; }
-.kb-row { display: grid; grid-template-columns: var(--kb-l, 220px) minmax(60px, 1fr); gap: 12px; align-items: center; width: 100%;
+.kb-row { display: grid; grid-template-columns: var(--kb-l) minmax(60px, 1fr); gap: 12px; align-items: center; width: 100%;
   min-height: var(--k-row-h); padding: 2px 4px; border-radius: var(--k-radius); }
 .kb-l { font-size: var(--k-size-s); line-height: var(--k-lh-s); text-align: right; overflow-wrap: normal; }
 button.kb-l { background: none; border: 0; padding: 0; font: inherit; font-size: var(--k-size-s); color: inherit; cursor: pointer; }
@@ -33,26 +38,25 @@ button.kb-t { background: none; border: 0; padding: 0; font: inherit; color: inh
 """
 
 
-def _js(input_id: str, payload) -> str:
-    return f"Shiny.setInputValue({json.dumps(input_id)}, {json.dumps(payload, default=str)}, {{priority: 'event'}})"
-
-
-def bar_rows(rows, *, label_w: int = 220, value_w: int = 96, input_id: str = "card", limit: int = 48):
+def bar_rows(rows, *, label_w: int = LABEL_W, value_w: int = VALUE_W, input_id: str = "card", limit: int = LIST_LIMIT):
     """rows: dicts label, value, text (what is written at the end), tip (the tooltip: what it is, a line break,
     the count), payload (what a click on the bar sends; none: not clickable), nav (what a click on the
     name sends; none: the name is plain text) and color (a bar's own colour).
-    Shows the first `limit` rows (bars still scaled to the longest of all) and says how many more."""
+    Shows the first `limit` rows (bars still scaled to the longest of all) and says how many more; no rows
+    say so. Assumes every value is a number, not negative and not None: a bar's length is value / the longest."""
     rows = list(rows)
+    if not rows:
+        return nothing()
     top = max([r["value"] for r in rows] or [0]) or 1
     out = []
     for r in rows[:limit]:
         fill = {"style": f"width:calc((100% - {value_w}px) * {r['value'] / top:.4f})" + (f";background:{r['color']}" if r.get("color") else "")}
         track = [ui.span(fill, class_="kb-f"), ui.span(r["text"], class_="kb-v")]
         if r.get("payload") is not None:
-            track = ui.tags.button({"type": "button", "class": "kb-t", "onclick": _js(input_id, r["payload"])}, *track)
+            track = ui.tags.button({"type": "button", "class": "kb-t", "onclick": click_js(input_id, r["payload"])}, *track)
         else:
             track = ui.span(*track, class_="kb-t")
-        label = (ui.tags.button(r["label"], {"type": "button", "class": "kb-l", "onclick": _js(input_id, r["nav"])})
+        label = (ui.tags.button(r["label"], {"type": "button", "class": "kb-l", "onclick": click_js(input_id, r["nav"])})
                  if r.get("nav") is not None else ui.span(r["label"], class_="kb-l"))
         attrs = {"class": "kb-row", "data-tip": r.get("tip") or f"{r['label']}\n{r['text']}", "tabindex": "0"}
         if r.get("payload") is None:

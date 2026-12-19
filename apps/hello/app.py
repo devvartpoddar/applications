@@ -44,7 +44,7 @@ def _read_db():
         return None, f"the database did not answer ({type(exc).__name__}); the app's log has the detail"
 
 
-with ui.layout_column_wrap(width="220px", fill=False):
+with kit.tiles():
     kit.tile("Python", f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
              f"{platform.system()} · as {os.environ.get('USER') or os.environ.get('LOGNAME') or 'unknown'}")
 
@@ -71,13 +71,14 @@ with kit.section("The database", "Tables per schema in `work`. Empty means the r
             return ui.div(ui.strong("No database: "), err, class_="alert alert-warning")
         return None
 
-    @kit.plot
+    @render.ui
     def by_schema():
         df, err = _db_summary()
         if err or df is None or df.empty:
-            return kit.empty("Tables per schema", "nothing to show until the database answers")
-        return kit.bar(df["schema"].tolist(), df["tables"].tolist(), title="Tables per schema", horizontal=True,
-                       height=max(240, 36 * len(df) + 80))
+            return kit.nothing()
+        rows = [{"label": r.schema, "value": float(r.tables), "text": ui.tags.b(f"{int(r.tables):,}"),
+                 "tip": f"{r.schema}\n{int(r.tables):,} tables"} for r in df.itertuples()]
+        return ui.div(kit.bar_rows(rows, label_w=160), kit.base_line(len(df), "schemas in work"))
 
 
 with kit.section("The round trip", "Move the slider: the number comes back from the server."):
