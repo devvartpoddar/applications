@@ -22,3 +22,24 @@ def test_a_tile_with_a_value_is_labelled_and_a_note_is_optional():
 
 def test_base_line_says_what_the_figure_counts():
     assert "Base: 1,200 projects read" in str(frame.base_line(1200, "projects read"))
+
+
+def test_page_switches_on_reconnect_and_names_the_brand(monkeypatch):
+    from kit import theme
+    calls = []
+
+    class S:
+        def is_stub_session(self): return False
+        def allow_reconnect(self, v): calls.append(v)
+
+    monkeypatch.setattr("shiny.session.get_current_session", lambda: S())
+    frame._reconnect()
+    assert calls == [True]
+    monkeypatch.setattr(frame.xui, "page_opts", lambda **kw: None)
+    monkeypatch.setattr(frame, "_show", lambda t: None)
+    monkeypatch.setattr(frame.xui, "div", lambda **kw: __import__("contextlib").nullcontext())
+    try:
+        frame.page("T", brand_file=str(theme.HOUSE))
+        assert theme._current == theme.HOUSE
+    finally:
+        theme.use(None)

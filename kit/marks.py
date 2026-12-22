@@ -39,6 +39,7 @@ CSS = """
   .kit-fold > summary { min-height: 44px; align-items: center; }
   .kit-quote details > summary { display: inline-flex; align-items: center; min-height: 44px; }
 }
+.kit-more { font-size: var(--k-fs-b); color: var(--k-muted); padding: 2px 4px; }
 .kit-empty { color: var(--k-muted); margin: 4px 0; }
 .kit-fold .t { font-weight: 600; color: var(--bs-primary, var(--k-blue)); }
 .kit-fold .s { font-size: var(--k-fs-b); color: var(--k-ink2); }
@@ -86,3 +87,8 @@ def fold(title, lines: list, *body, open: bool = False):
 def nothing():
     """The line a list, a grid or a board shows when it has no rows: it says so, so a blank is not mistaken for a fault."""
     return ui.div(NOTHING, class_="kit-empty")
+
+
+def more(n: int):
+    """The line under a list cut at its limit: how many items are not shown."""
+    return ui.span(f"and {n} more", class_="kit-more")

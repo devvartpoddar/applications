@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from kit.clicks import click_js
 from kit.look import LIST_LIMIT
-from kit.marks import nothing
+from kit.marks import more, nothing
 
 from shiny import ui
 
@@ -26,7 +26,6 @@ CSS = """
 .kit-card .t { font-weight: 600; color: var(--bs-primary, var(--k-blue)); }
 .kit-card .s { font-size: var(--k-fs-b); line-height: var(--k-lh-s); color: var(--k-ink2); }
 .kit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.kit-more { font-size: var(--k-fs-b); color: var(--bs-secondary, var(--k-muted)); padding: 2px; }
 """
 
 
@@ -43,8 +42,7 @@ def cards(items, *, limit: int = LIST_LIMIT):
     items = list(items)
     if not items:
         return nothing()
-    more = len(items) - limit
-    return ui.div(*items[:limit], ui.span(f"and {more} more", class_="kit-more") if more > 0 else None, class_="kit-cards")
+    return ui.div(*items[:limit], more(len(items) - limit) if len(items) > limit else None, class_="kit-cards")
 
 
 def board(columns, *, limit: int = BOARD_LIMIT):
@@ -60,6 +58,6 @@ def board(columns, *, limit: int = BOARD_LIMIT):
             ui.tags.header(ui.span(title, class_="kit-pill", style=style),
                            ui.span(f"{len(items)}", class_="count")),
             *shown,
-            ui.span(f"and {len(items) - len(shown)} more", class_="kit-more") if len(items) > len(shown) else None,
+            more(len(items) - len(shown)) if len(items) > len(shown) else None,
             class_="kit-col"))
     return ui.div(*cols, class_="kit-board")

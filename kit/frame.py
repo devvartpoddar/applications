@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from kit import bars, card_grid, charts, clicks, heat, look, marks, tip
 from kit.theme import theme
+from kit.theme import use as use_brand
 
 import sys
 from contextlib import contextmanager
@@ -51,18 +52,19 @@ def page(title: str, *, subtitle: str | None = None, navbar: str | None = None, 
     `ui.sidebar` beside every view. The subtitle then belongs on the first
     view, not in the bar.
 
-    brand_file: the path of the app's own `_brand.yml`; without it the house look (the repo's `_brand.yml`).
+    brand_file: the path of the app's own `_brand.yml`, for the Shiny theme, the CSS variables and the charts alike; without it the house look (the repo's `_brand.yml`).
     css / script: an app's own rules and script, added to the kit's."""
     _reconnect()
+    use_brand(brand_file)
     sheet, js = assets(css, script)
     if navbar:
         # A navbar page takes only tabs at its top level: the style and the
         # click script go in its header.
-        xui.page_opts(title=title, window_title=title, theme=theme(brand_file), id=navbar,
+        xui.page_opts(title=title, window_title=title, theme=theme(), id=navbar,
                       navbar_options=cui.navbar_options(bg=look.look()["ink"], theme="dark"),
                       header=cui.TagList(cui.tags.style(sheet), cui.tags.script(js)))
         return
-    xui.page_opts(window_title=title, theme=theme(brand_file))
+    xui.page_opts(window_title=title, theme=theme())
     _show(cui.tags.style(sheet))
     _show(cui.tags.script(js))
     with xui.div(class_="kit-header"):

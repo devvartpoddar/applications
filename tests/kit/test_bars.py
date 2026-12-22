@@ -46,3 +46,15 @@ def test_a_numpy_number_in_a_payload_does_not_stop_the_page():
     r = [{"label": "a", "value": 1, "text": "1", "payload": {"k": np.int64(3)}}]
     assert "3" in str(bar_rows(r))
     assert json.loads(json.dumps(1))
+
+
+def test_a_row_with_a_tag_for_text_and_no_tip_does_not_write_html_into_the_tooltip():
+    from shiny import ui
+    html = str(bar_rows([{"label": "A", "value": 1, "text": ui.tags.b("1")}]))
+    assert 'data-tip="A"' in html
+
+
+def test_bars_are_scaled_to_the_longest_of_all_rows_not_of_the_shown():
+    rows = [{"label": "a", "value": 10, "text": "10"}, {"label": "b", "value": 5, "text": "5"}, {"label": "c", "value": 100, "text": "100"}]
+    html = str(bar_rows(rows, limit=2))
+    assert "* 0.1000)" in html and "* 0.0500)" in html and "and 1 more" in html
