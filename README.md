@@ -1,5 +1,10 @@
 # applications
 
+![checks](https://github.com/devvartpoddar/applications/actions/workflows/ci.yml/badge.svg)
+![audit](https://img.shields.io/badge/audit-level_3_·_2026--12--19-blue)
+![fix first](https://img.shields.io/badge/fix_first-0-green)
+![standard](https://img.shields.io/badge/standard-7_of_7_kept-green)
+
 Every Shiny app hosted on yggdrasil, one folder each under `apps/`. The box
 serves this repo's `main` checkout at `/ygg/projects/applications` with Shiny
 Server: `apps/<name>/app.py` is `https://apps.<domain>/<name>/`, and the
